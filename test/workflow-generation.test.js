@@ -63,6 +63,33 @@ function sampleWorkflow(overrides = {}) {
   };
 }
 
+function compatibilityRegistry() {
+  return {
+    skills: [
+      { id: 'claude-review', name: 'review', displayName: 'Review', alias: 'review', tool: 'claude', scope: 'global', sourcePath: '/claude/review', mainSkill: 'review', subcommands: [], aliasOf: null, promptOverrides: {} },
+      { id: 'codex-plan', name: 'plan', displayName: 'Plan', alias: 'plan', tool: 'codex', scope: 'global', sourcePath: '/codex/plan', mainSkill: 'plan', subcommands: [], aliasOf: null, promptOverrides: {} },
+      { id: 'manual-note', name: 'note', displayName: 'Note', alias: 'note', tool: 'manual', scope: 'project', sourcePath: '/manual/note', mainSkill: 'note', subcommands: [], aliasOf: null, promptOverrides: {} },
+    ],
+  };
+}
+
+function compatibilityWorkflow(edgeMode = 'auto') {
+  return {
+    schemaVersion: 1,
+    name: 'mixed',
+    displayName: 'Mixed',
+    description: '',
+    scope: 'project',
+    targetTools: ['claude'],
+    entry: { default: ['review'], allowExplicitNode: true },
+    nodes: [
+      { id: 'review', layer: 1, label: 'Review', skillRef: 'claude-review', prompt: '' },
+      { id: 'plan', layer: 2, label: 'Plan', skillRef: 'codex-plan', prompt: '' },
+    ],
+    edges: [{ id: 'review-to-plan', from: 'review', to: 'plan', mode: edgeMode, prompt: '' }],
+  };
+}
+
 test('workflow validation accepts forward layered DAG and rejects invalid edges', async () => {
   const { validateWorkflowGraph } = await import('../dist/core/workflow-validation.js');
 
@@ -104,6 +131,33 @@ test('workflow validation rejects cycles even when layers are inconsistent', asy
   });
 
   assert.ok(validateWorkflowGraph(workflow).some((error) => /cycle|backward/.test(error)));
+});
+
+test('workflow compatibility allows same-tool and manual resources for auto edges', async () => {
+  const { validateWorkflowCompatibility } = await import('../dist/core/workflow-validation.js');
+  const workflow = {
+    ...compatibilityWorkflow('auto'),
+    nodes: [
+      { id: 'review', layer: 1, label: 'Review', skillRef: 'claude-review', prompt: '' },
+      { id: 'note', layer: 2, label: 'Note', skillRef: 'manual-note', prompt: '' },
+    ],
+    edges: [{ id: 'review-to-note', from: 'review', to: 'note', mode: 'auto', prompt: '' }],
+  };
+
+  assert.deepEqual(validateWorkflowCompatibility(workflow, compatibilityRegistry(), 'claude'), []);
+});
+
+test('workflow compatibility allows manual cross-tool handoff', async () => {
+  const { validateWorkflowCompatibility } = await import('../dist/core/workflow-validation.js');
+
+  assert.deepEqual(validateWorkflowCompatibility(compatibilityWorkflow('manual'), compatibilityRegistry(), 'claude'), []);
+});
+
+test('workflow compatibility rejects auto and ask cross-tool edges', async () => {
+  const { validateWorkflowCompatibility } = await import('../dist/core/workflow-validation.js');
+
+  assert.match(validateWorkflowCompatibility(compatibilityWorkflow('auto'), compatibilityRegistry(), 'claude').join('\n'), /manual handoff/);
+  assert.match(validateWorkflowCompatibility(compatibilityWorkflow('ask'), compatibilityRegistry(), 'claude').join('\n'), /manual handoff/);
 });
 
 test('generated workflow skill includes runtime semantics and workflow json', async () => {

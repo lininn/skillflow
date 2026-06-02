@@ -1,5 +1,5 @@
 import { validateWorkflowDocument } from './schema.js';
-import type { ImportedSkill, Scope, SkillRegistry, WorkflowDocument, WorkflowNode } from './types.js';
+import type { ImportedSkill, Scope, SkillRegistry, ToolName, WorkflowDocument, WorkflowNode } from './types.js';
 
 export function validateWorkflowGraph(workflow: WorkflowDocument): string[] {
   const errors = validateWorkflowDocument(workflow);
@@ -55,6 +55,45 @@ export function validateWorkflowResourceScope(workflow: WorkflowDocument, regist
     return ['workflow contains project-scoped resources and must be generated as project scope'];
   }
   return [];
+}
+
+export function isResourceCompatibleWithTarget(resource: ImportedSkill, targetTool: ToolName): boolean {
+  return resource.tool === targetTool || resource.tool === 'manual';
+}
+
+export function validateWorkflowCompatibility(
+  workflow: WorkflowDocument,
+  registry: SkillRegistry,
+  targetTool: ToolName,
+): string[] {
+  const errors: string[] = [];
+  const nodeById = new Map<string, WorkflowNode>();
+  const resourceById = new Map<string, ImportedSkill>(registry.skills.map((skill) => [skill.id, skill]));
+
+  for (const node of workflow.nodes) {
+    nodeById.set(node.id, node);
+    if (!resourceById.has(node.skillRef)) {
+      errors.push(`node ${node.id} references unknown resource: ${node.skillRef}`);
+    }
+  }
+
+  for (const edge of workflow.edges) {
+    if (edge.mode === 'manual') continue;
+
+    const from = nodeById.get(edge.from);
+    const to = nodeById.get(edge.to);
+    if (!from || !to) continue;
+
+    const fromResource = resourceById.get(from.skillRef);
+    const toResource = resourceById.get(to.skillRef);
+    if (!fromResource || !toResource) continue;
+
+    if (!isResourceCompatibleWithTarget(fromResource, targetTool) || !isResourceCompatibleWithTarget(toResource, targetTool)) {
+      errors.push(`edge ${edge.id} requires manual handoff between incompatible tools`);
+    }
+  }
+
+  return errors;
 }
 
 function hasCycle(adjacency: Map<string, string[]>): boolean {
