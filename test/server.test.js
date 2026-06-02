@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -19,6 +19,41 @@ function sampleWorkflow() {
       { id: 'spec', layer: 2, label: 'Spec', skillRef: 'skill-2', prompt: '' },
     ],
     edges: [{ id: 'requirements-to-spec', from: 'requirements', to: 'spec', mode: 'auto', prompt: '' }],
+  };
+}
+
+function sampleRegistry(projectDir) {
+  return {
+    skills: [
+      { id: 'skill-1', name: 'requirements', displayName: 'Requirements', alias: 'requirements', tool: 'codex', scope: 'project', sourcePath: projectDir, mainSkill: 'requirements', subcommands: [], aliasOf: null, promptOverrides: {} },
+      { id: 'skill-2', name: 'spec', displayName: 'Spec', alias: 'spec', tool: 'codex', scope: 'project', sourcePath: projectDir, mainSkill: 'spec', subcommands: [], aliasOf: null, promptOverrides: {} },
+    ],
+  };
+}
+
+function mixedRegistry(projectDir) {
+  return {
+    skills: [
+      { id: 'claude-review', name: 'review', displayName: 'Review', alias: 'review', tool: 'claude', scope: 'project', sourcePath: projectDir, mainSkill: 'review', subcommands: [], aliasOf: null, promptOverrides: {} },
+      { id: 'codex-plan', name: 'plan', displayName: 'Plan', alias: 'plan', tool: 'codex', scope: 'project', sourcePath: projectDir, mainSkill: 'plan', subcommands: [], aliasOf: null, promptOverrides: {} },
+    ],
+  };
+}
+
+function mixedWorkflow(edgeMode) {
+  return {
+    schemaVersion: 1,
+    name: 'mixed',
+    displayName: 'Mixed',
+    description: '',
+    scope: 'project',
+    targetTools: ['claude'],
+    entry: { default: ['review'], allowExplicitNode: true },
+    nodes: [
+      { id: 'review', layer: 1, label: 'Review', skillRef: 'claude-review', prompt: '' },
+      { id: 'plan', layer: 2, label: 'Plan', skillRef: 'codex-plan', prompt: '' },
+    ],
+    edges: [{ id: 'review-to-plan', from: 'review', to: 'plan', mode: edgeMode, prompt: '' }],
   };
 }
 
@@ -114,7 +149,9 @@ test('registry endpoint reads and saves skills', async () => {
 });
 
 test('workflow save and validate endpoints persist valid workflow', async () => {
-  await withServer(async ({ baseUrl }) => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: sampleRegistry(projectDir) });
+
     const save = await jsonFetch(baseUrl, '/api/workflows/aaa', {
       method: 'PUT',
       body: sampleWorkflow(),
@@ -132,7 +169,9 @@ test('workflow save and validate endpoints persist valid workflow', async () => 
 });
 
 test('generate endpoint writes target skill files', async () => {
-  await withServer(async ({ baseUrl }) => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: sampleRegistry(projectDir) });
+
     await jsonFetch(baseUrl, '/api/workflows/aaa', {
       method: 'PUT',
       body: sampleWorkflow(),
@@ -146,5 +185,36 @@ test('generate endpoint writes target skill files', async () => {
     assert.equal(generate.response.status, 200);
     assert.equal(generate.body.status, 'generated');
     assert.match(generate.body.skillDir, /\.codex\/skills\/aaa$/);
+  });
+});
+
+test('workflow validate endpoint rejects cross-tool auto edges', async () => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: mixedRegistry(projectDir) });
+
+    const validate = await jsonFetch(baseUrl, '/api/workflows/mixed/validate', {
+      method: 'POST',
+      body: mixedWorkflow('auto'),
+    });
+
+    assert.equal(validate.response.status, 200);
+    assert.match(validate.body.errors.join('\n'), /manual handoff/);
+  });
+});
+
+test('generate endpoint rejects incompatible auto edges before writing files', async () => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: mixedRegistry(projectDir) });
+    await jsonFetch(baseUrl, '/api/workflows/mixed', { method: 'PUT', body: mixedWorkflow('manual') });
+    writeFileSync(path.join(projectDir, '.skillflow/workflows/mixed/workflow.json'), JSON.stringify(mixedWorkflow('auto')));
+
+    const generate = await jsonFetch(baseUrl, '/api/workflows/mixed/generate', {
+      method: 'POST',
+      body: { tool: 'claude', scope: 'project', overwrite: true },
+    });
+
+    assert.equal(generate.response.status, 400);
+    assert.match(generate.body.error || generate.body.errors.join('\n'), /manual handoff/);
+    assert.equal(existsSync(path.join(projectDir, '.claude/skills/mixed')), false);
   });
 });

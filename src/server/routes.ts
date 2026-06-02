@@ -4,7 +4,7 @@ import { discoverManualPath, discoverSkillsInRoot, getKnownSkillRoots } from '..
 import { normalizeSkill } from '../core/skill-metadata.js';
 import { generateWorkflowSkill } from '../core/skill-generator.js';
 import { readVisibleSkillRegistry, readWorkflow, resolveStorageRoot, writeVisibleSkillRegistry, writeWorkflow } from '../core/storage.js';
-import { deriveWorkflowScope, validateWorkflowGraph, validateWorkflowResourceScope } from '../core/workflow-validation.js';
+import { deriveWorkflowScope, validateWorkflowCompatibility, validateWorkflowGraph, validateWorkflowResourceScope } from '../core/workflow-validation.js';
 import { writeSourceSkillflowMetadata } from '../core/skill-registry.js';
 import type { ImportedSkill, Scope, SkillRegistry, ToolName, WorkflowDocument } from '../core/types.js';
 
@@ -102,20 +102,20 @@ async function handleWorkflow(
   }
 
   if (!action && req.method === 'PUT') {
-    const workflow = await readJson(req) as WorkflowDocument;
+    const validationWorkflow = await readJson(req) as WorkflowDocument;
     const registry = readVisibleSkillRegistry(context.projectDir);
-    workflow.scope = deriveWorkflowScope(workflow, registry);
-    const errors = [...validateWorkflowGraph(workflow), ...validateWorkflowResourceScope(workflow, registry)];
+    const workflow = { ...validationWorkflow, scope: deriveWorkflowScope(validationWorkflow, registry) };
+    const errors = validateWorkflowForTargets(workflow, registry);
     if (errors.length === 0) writeWorkflow(root, workflow);
     sendJson(res, errors.length ? 400 : 200, { errors, workflow });
     return;
   }
 
   if (action === 'validate' && req.method === 'POST') {
-    const workflow = await readJson(req) as WorkflowDocument;
+    const validationWorkflow = await readJson(req) as WorkflowDocument;
     const registry = readVisibleSkillRegistry(context.projectDir);
-    workflow.scope = deriveWorkflowScope(workflow, registry);
-    sendJson(res, 200, { errors: [...validateWorkflowGraph(workflow), ...validateWorkflowResourceScope(workflow, registry)], workflow });
+    const workflow = { ...validationWorkflow, scope: deriveWorkflowScope(validationWorkflow, registry) };
+    sendJson(res, 200, { errors: validateWorkflowForTargets(workflow, registry), workflow });
     return;
   }
 
@@ -133,6 +133,11 @@ async function handleWorkflow(
       return;
     }
     workflow.scope = effectiveScope;
+    const errors = validateWorkflowForTargets(workflow, registry, [body.tool]);
+    if (errors.length) {
+      sendJson(res, 400, { errors, error: errors.join('; ') });
+      return;
+    }
     const result = generateWorkflowSkill({
       workflow,
       projectDir: context.projectDir,
@@ -145,6 +150,14 @@ async function handleWorkflow(
   }
 
   sendJson(res, 405, { error: 'method not allowed' });
+}
+
+function validateWorkflowForTargets(workflow: WorkflowDocument, registry: SkillRegistry, targets = workflow.targetTools): string[] {
+  return [
+    ...validateWorkflowGraph(workflow),
+    ...validateWorkflowResourceScope(workflow, registry),
+    ...targets.flatMap((target) => validateWorkflowCompatibility(workflow, registry, target)),
+  ];
 }
 
 function dedupeSkills(skills: ImportedSkill[]): ImportedSkill[] {
