@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Skillflow</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">Sf</div>
+          <div>
+            <h1>Skillflow</h1>
+            <p>本地 Skill 工作流构建器</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="主导航">
+          <button class="nav-tab active" data-tab="workspace" type="button">
+            <span>工作台</span>
+            <small>概览与下一步</small>
+          </button>
+          <button class="nav-tab" data-tab="resources" type="button">
+            <span>资源库</span>
+            <small>Skills / Commands</small>
+          </button>
+          <button class="nav-tab" data-tab="workflow" type="button">
+            <span>工作流构建</span>
+            <small>层级与节点</small>
+          </button>
+          <button class="nav-tab" data-tab="designer" type="button">
+            <span>设计器</span>
+            <small>连线与提示词</small>
+          </button>
+        </nav>
+
+        <div class="sidebar-note">
+          <span>运行模型</span>
+          <strong>workflow.json + SKILL.md</strong>
+          <p>本地 UI 负责导入、设计、校验和生成，不直接执行工作流。</p>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Local workspace</p>
+            <h2 id="pageTitle">工作台</h2>
+          </div>
+          <div class="status-strip">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="statusText">准备就绪</span>
+          </div>
+        </header>
+
+        <section id="workspacePanel" class="panel active" aria-labelledby="workspaceTitle">
+          <div class="hero-card">
+            <div>
+              <p class="eyebrow">Skillflow</p>
+              <h3 id="workspaceTitle">把分散的 Skills 编排成本地工作流</h3>
+              <p>先导入 Claude / Codex / Cursor 资源，再按层级选择节点、连接上下文，最后生成可调用的 Skill。</p>
+            </div>
+            <div class="hero-actions">
+              <button class="primary-button" data-jump-tab="resources" type="button">导入资源</button>
+              <button class="secondary-button" data-jump-tab="workflow" type="button">创建工作流</button>
+            </div>
+          </div>
+
+          <div id="workspaceDashboard" class="metric-grid" aria-label="工作台指标">
+            <article class="metric-card">
+              <span>资源总数</span>
+              <strong id="metricTotalResources">0</strong>
+              <p>已导入的 skills 和 commands</p>
+            </article>
+            <article class="metric-card">
+              <span>Global</span>
+              <strong id="metricGlobalResources">0</strong>
+              <p>可跨项目复用的资源</p>
+            </article>
+            <article class="metric-card">
+              <span>Project</span>
+              <strong id="metricProjectResources">0</strong>
+              <p>当前项目专属资源</p>
+            </article>
+            <article class="metric-card">
+              <span>当前草稿</span>
+              <strong id="metricWorkflowDraft">无</strong>
+              <p id="metricWorkflowDetail">还没有创建工作流</p>
+            </article>
+          </div>
+
+          <div class="workspace-grid">
+            <section class="card quick-start-card" aria-labelledby="quickStartTitle">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Quick start</p>
+                  <h3 id="quickStartTitle">快速开始</h3>
+                </div>
+              </div>
+              <div class="quick-actions">
+                <button class="quick-action" id="scanSkills" type="button">
+                  <strong>扫描已知目录</strong>
+                  <span>自动发现 Claude / Codex / Cursor 资源</span>
+                </button>
+                <button class="quick-action" data-jump-tab="resources" type="button">
+                  <strong>管理资源库</strong>
+                  <span>编辑简称、筛选 scope、保存 registry</span>
+                </button>
+                <button class="quick-action" data-jump-tab="workflow" type="button">
+                  <strong>创建工作流</strong>
+                  <span>选择层级并进入可视化设计器</span>
+                </button>
+              </div>
+            </section>
+
+            <section class="card flow-card" aria-labelledby="flowTitle">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">Flow</p>
+                  <h3 id="flowTitle">推荐流程</h3>
+                </div>
+              </div>
+              <ol class="flow-steps">
+                <li><span>1</span><strong>导入资源</strong><p>扫描或选择文件夹，把已有 skill 放入资源库。</p></li>
+                <li><span>2</span><strong>选择层级</strong><p>把资源按执行顺序组织成多个层级。</p></li>
+                <li><span>3</span><strong>连接节点</strong><p>在设计器中配置上下文流转和节点提示词。</p></li>
+                <li><span>4</span><strong>生成 Skill</strong><p>校验通过后写出 workflow.json 和 SKILL.md。</p></li>
+              </ol>
+            </section>
+          </div>
+        </section>
+
+        <section id="resourcesPanel" class="panel" aria-labelledby="resourcesTitle">
+          <div class="section-head card section-card">
+            <div>
+              <p class="eyebrow">Library</p>
+              <h3 id="resourcesTitle">资源库</h3>
+              <p>扫描 Claude / Codex / Cursor，或像上传文件一样选择文件夹导入；保存后可用于工作流节点。</p>
+            </div>
+            <div class="actions">
+              <button data-scan-proxy class="primary-button" type="button">扫描已知目录</button>
+            </div>
+          </div>
+
+          <div class="toolbar card">
+            <label>
+              工具筛选
+              <select id="toolFilter">
+                <option value="all">全部</option>
+                <option value="claude">Claude</option>
+                <option value="codex">Codex</option>
+                <option value="cursor">Cursor</option>
+                <option value="manual">人工导入</option>
+              </select>
+            </label>
+            <label>
+              Scope 筛选
+              <select id="scopeFilter">
+                <option value="all">全部</option>
+                <option value="global">global</option>
+                <option value="project">project</option>
+              </select>
+            </label>
+            <input id="folderPicker" type="file" webkitdirectory directory multiple hidden>
+            <button id="importManual" class="secondary-button" type="button">选择文件夹导入</button>
+            <details class="path-fallback">
+              <summary>高级：输入真实路径</summary>
+              <div class="path-fallback-body">
+                <label>
+                  真实路径
+                  <input id="manualPath" type="text" placeholder="/path/to/skills 或 /path/to/skill">
+                </label>
+                <button id="importTextPath" class="secondary-button" type="button">按路径扫描</button>
+              </div>
+            </details>
+            <button id="saveRegistry" class="secondary-button" type="button">保存 Registry</button>
+          </div>
+
+          <div class="table-wrap card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Skill</th>
+                  <th>来源</th>
+                  <th>简称</th>
+                  <th>子命令</th>
+                  <th>别名</th>
+                  <th>路径</th>
+                </tr>
+              </thead>
+              <tbody id="skillsTable">
+                <tr><td colspan="6" class="empty">还没有导入资源。先从工作台扫描已知目录，或选择文件夹导入。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="workflowPanel" class="panel" aria-labelledby="workflowTitle">
+          <div class="section-head card section-card">
+            <div>
+              <p class="eyebrow">Builder</p>
+              <h3 id="workflowTitle">工作流构建</h3>
+              <p>先定义名称和层级，再进入设计器配置连线提示词、节点提示词和分支模式。</p>
+            </div>
+            <div class="actions">
+              <button id="createWorkflow" class="primary-button" type="button">进入设计器</button>
+            </div>
+          </div>
+
+          <ol class="stepper" aria-label="工作流构建步骤">
+            <li class="active"><span>1</span>定义</li>
+            <li><span>2</span>选择层级</li>
+            <li><span>3</span>设计连线</li>
+            <li><span>4</span>生成</li>
+          </ol>
+
+          <div class="form-grid card">
+            <label>
+              工作流名称
+              <input id="workflowDisplayName" type="text" value="AAA 工作流">
+            </label>
+            <label>
+              英文命令名
+              <input id="workflowName" type="text" value="aaa">
+            </label>
+            <label>
+              Scope
+              <select id="workflowScope">
+                <option value="project">project</option>
+                <option value="global">global</option>
+              </select>
+            </label>
+            <label>
+              目标工具
+              <select id="targetTool">
+                <option value="codex">codex</option>
+                <option value="claude">claude</option>
+                <option value="cursor">cursor</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="layer-toolbar card">
+            <div>
+              <h4>层级选择</h4>
+              <p>每次只配置一层。选完当前层后点击下一步，上一层会收起。</p>
+            </div>
+            <div class="actions">
+              <button id="addLayer" class="secondary-button" type="button">下一步</button>
+            </div>
+          </div>
+          <div class="resource-filters card">
+            <label>
+              搜索
+              <input id="workflowResourceSearch" type="search" placeholder="搜索 skill / command">
+            </label>
+            <label>
+              工具
+              <select id="workflowToolFilter">
+                <option value="all">全部工具</option>
+                <option value="claude">Claude</option>
+                <option value="codex">Codex</option>
+                <option value="cursor">Cursor</option>
+                <option value="manual">人工导入</option>
+              </select>
+            </label>
+            <label>
+              Scope
+              <select id="workflowScopeFilter">
+                <option value="all">全部 scope</option>
+                <option value="global">global</option>
+                <option value="project">project</option>
+              </select>
+            </label>
+          </div>
+          <div class="resource-tabs" role="tablist" aria-label="资源类型">
+            <button class="resource-tab active" data-kind="all" type="button">全部</button>
+            <button class="resource-tab" data-kind="skill" type="button">Skills</button>
+            <button class="resource-tab" data-kind="command" type="button">Commands</button>
+          </div>
+          <div id="layerBuilder" class="layer-builder"></div>
+        </section>
+
+        <section id="designerPanel" class="panel" aria-labelledby="designerTitle">
+          <div class="section-head card section-card">
+            <div>
+              <p class="eyebrow">Canvas</p>
+              <h3 id="designerTitle">设计器</h3>
+              <p>节点执行 skill/subcommand；连线表达上下文转换。禁止同层连线和回连。</p>
+            </div>
+            <div class="actions">
+              <button id="validateWorkflow" class="secondary-button" type="button">校验</button>
+              <button id="saveWorkflow" class="secondary-button" type="button">保存 workflow.json</button>
+              <button id="generateWorkflow" class="primary-button" type="button">生成 Skill</button>
+            </div>
+          </div>
+
+          <div class="designer-grid" id="designerGrid">
+            <div class="canvas-shell">
+              <div class="canvas-toolbar">
+                <div class="zoom-controls">
+                  <button id="zoomOut" class="secondary-button compact" type="button">-</button>
+                  <span id="zoomValue">100%</span>
+                  <button id="zoomIn" class="secondary-button compact" type="button">+</button>
+                  <button id="zoomReset" class="secondary-button compact" type="button">重置</button>
+                </div>
+                <button id="toggleInspector" class="secondary-button compact" type="button">隐藏右侧</button>
+              </div>
+              <div class="canvas" id="workflowCanvas"></div>
+            </div>
+            <aside class="inspector" id="inspector">
+              <div class="inspector-title">
+                <h4>节点详情</h4>
+                <button id="hideInspector" class="secondary-button compact" type="button">隐藏</button>
+              </div>
+              <div class="connection-state" id="selectedNodeState">未选择节点</div>
+              <h4>连线配置</h4>
+              <p class="inspector-hint">从节点按住鼠标拖出连线，松到后续层节点完成连接。</p>
+              <div class="connection-state" id="connectionState">未选择起点</div>
+              <label>
+                分支模式
+                <select id="edgeMode">
+                  <option value="auto">auto</option>
+                  <option value="ask">ask</option>
+                  <option value="manual">manual</option>
+                </select>
+              </label>
+              <label>
+                连线提示词
+                <textarea id="edgePrompt" rows="4" placeholder="描述上游输出如何进入下游节点"></textarea>
+              </label>
+
+              <h4>节点提示词</h4>
+              <label>
+                节点
+                <select id="nodePromptTarget"></select>
+              </label>
+              <label>
+                节点提示词
+                <textarea id="nodePrompt" rows="4" placeholder="约束该节点如何执行，可为空"></textarea>
+              </label>
+              <button id="saveNodePrompt" class="secondary-button full" type="button">保存节点提示词</button>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
