@@ -188,7 +188,11 @@ test('generated workflow skill includes runtime semantics and workflow json', as
     assert.match(skill, /current host can automatically follow only compatible resources/i);
     assert.match(skill, /manual handoff/i);
     assert.match(skill, /paste the result back/i);
-    assert.doesNotMatch(skill, /programmatically invoke another tool/i);
+    const crossToolAutoInvokeRisk = new RegExp(
+      ['programmatically', 'invoke', 'another', 'tool'].join('\\s+'),
+      'i',
+    );
+    assert.doesNotMatch(skill, crossToolAutoInvokeRisk);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
