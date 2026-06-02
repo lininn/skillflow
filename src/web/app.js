@@ -51,6 +51,7 @@ document.querySelector('#createWorkflow').addEventListener('click', createWorkfl
 document.querySelector('#workflowResourceSearch').addEventListener('input', renderLayerBuilder);
 document.querySelector('#workflowToolFilter').addEventListener('change', renderLayerBuilder);
 document.querySelector('#workflowScopeFilter').addEventListener('change', renderLayerBuilder);
+document.querySelector('#showIncompatibleResources').addEventListener('change', renderLayerBuilder);
 document.querySelectorAll('.resource-tab').forEach((button) => {
   button.addEventListener('click', () => {
     state.workflowResourceKind = button.dataset.kind;
@@ -287,6 +288,7 @@ function renderLayerBuilder() {
             <input type="checkbox" data-layer="${state.activeLayerIndex}" data-skill-id="${escapeHtml(skill.id)}" ${activeLayer.includes(skill.id) ? 'checked' : ''}>
             <span class="resource-card-title">${escapeHtml(skill.alias || skill.name)}</span>
             <span class="resource-card-meta">${escapeHtml(skill.tool)} · ${escapeHtml(skill.scope)} · ${escapeHtml(skill.kind || 'skill')}</span>
+            ${!isResourceCompatible(skill) ? '<span class="badge incompatible-badge">需要手动交接</span>' : ''}
           </label>
         `).join('') || '<div class="empty resource-empty">没有匹配资源。调整筛选或先扫描导入。</div>'}
       </div>
@@ -318,6 +320,7 @@ function getWorkflowResourceOptions() {
   const search = document.querySelector('#workflowResourceSearch').value.trim().toLowerCase();
   const tool = document.querySelector('#workflowToolFilter').value;
   const scope = document.querySelector('#workflowScopeFilter').value;
+  const showIncompatible = document.querySelector('#showIncompatibleResources')?.checked ?? false;
   const kind = state.workflowResourceKind;
   const selectedElsewhere = new Set(
     state.layers.flatMap((layer, index) => (index === state.activeLayerIndex ? [] : layer)),
@@ -329,6 +332,7 @@ function getWorkflowResourceOptions() {
     .filter((skill) => tool === 'all' || skill.tool === tool)
     .filter((skill) => scope === 'all' || skill.scope === scope)
     .filter((skill) => kind === 'all' || (skill.kind || 'skill') === kind)
+    .filter((skill) => showIncompatible || isResourceCompatible(skill))
     .filter((skill) => {
       if (!search) return true;
       return [skill.name, skill.displayName, skill.alias, skill.commandName, skill.sourcePath]
@@ -531,11 +535,18 @@ function connectNodes(fromId, toId) {
     return;
   }
 
+  const forcedManual = shouldForceManualEdge(from, to);
+  const edgeMode = document.querySelector('#edgeMode');
+  if (forcedManual && edgeMode.value !== 'manual') {
+    edgeMode.value = 'manual';
+    setStatus('跨工具节点只能手动交接。已将连线模式改为 manual。');
+  }
+
   const edge = {
     id: edgeId,
     from: from.id,
     to: to.id,
-    mode: document.querySelector('#edgeMode').value,
+    mode: forcedManual ? 'manual' : edgeMode.value,
     prompt: document.querySelector('#edgePrompt').value,
   };
   state.workflow.edges.push(edge);
@@ -716,6 +727,21 @@ function deriveWorkflowScope(nodes) {
   return nodes.some((node) => state.registry.skills.find((skill) => skill.id === node.skillRef)?.scope === 'project')
     ? 'project'
     : 'global';
+}
+
+function selectedTargetTool() {
+  return document.querySelector('#targetTool').value;
+}
+
+function isResourceCompatible(skill, targetTool = selectedTargetTool()) {
+  return skill.tool === targetTool || skill.tool === 'manual';
+}
+
+function shouldForceManualEdge(from, to) {
+  const targetTool = selectedTargetTool();
+  const fromSkill = state.registry.skills.find((skill) => skill.id === from.skillRef);
+  const toSkill = state.registry.skills.find((skill) => skill.id === to.skillRef);
+  return Boolean(fromSkill && toSkill && (!isResourceCompatible(fromSkill, targetTool) || !isResourceCompatible(toSkill, targetTool)));
 }
 
 function groupBy(items, getKey) {

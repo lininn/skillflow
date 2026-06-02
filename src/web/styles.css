@@ -680,6 +680,31 @@ td span,
   gap: 12px;
 }
 
+.compat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.compat-toggle input {
+  width: auto;
+  min-height: auto;
+}
+
+.compat-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.incompatible-badge {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border: 1px solid rgb(146 64 14 / 18%);
+}
+
 .resource-tabs {
   display: flex;
   gap: 8px;

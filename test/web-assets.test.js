@@ -68,3 +68,18 @@ test('web UI uses selected global workflow scope unless project resources force 
   assert.match(js, /selectedScope === 'global'/);
   assert.match(js, /scope: resolveWorkflowScope\(nodes\)/);
 });
+
+test('web UI exposes tool compatibility and manual handoff controls', () => {
+  const html = readFileSync('src/web/index.html', 'utf8');
+  const js = readFileSync('src/web/app.js', 'utf8');
+  const css = readFileSync('src/web/styles.css', 'utf8');
+  const combined = `${html}\n${js}\n${css}`;
+
+  assert.match(html, /id="showIncompatibleResources"/);
+  assert.match(combined, /跨工具节点只能手动交接/);
+  assert.match(combined, /需要手动交接/);
+  assert.match(js, /isResourceCompatible/);
+  assert.match(js, /shouldForceManualEdge/);
+  assert.match(js, /edgeMode\.value = 'manual'/);
+  assert.match(css, /incompatible-badge/);
+});
