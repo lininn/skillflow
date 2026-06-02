@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -185,6 +185,39 @@ test('generate endpoint writes target skill files', async () => {
     assert.equal(generate.response.status, 200);
     assert.equal(generate.body.status, 'generated');
     assert.match(generate.body.skillDir, /\.codex\/skills\/aaa$/);
+  });
+});
+
+test('generate endpoint renders artifacts for requested tool without changing saved workflow targets', async () => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: sampleRegistry(projectDir) });
+
+    await jsonFetch(baseUrl, '/api/workflows/aaa', {
+      method: 'PUT',
+      body: sampleWorkflow(),
+    });
+
+    const sourceWorkflowPath = path.join(projectDir, '.skillflow/workflows/aaa/workflow.json');
+    const savedWorkflow = { ...sampleWorkflow(), targetTools: ['claude'] };
+    writeFileSync(sourceWorkflowPath, JSON.stringify(savedWorkflow));
+
+    const generate = await jsonFetch(baseUrl, '/api/workflows/aaa/generate', {
+      method: 'POST',
+      body: { tool: 'codex', scope: 'project', overwrite: true },
+    });
+
+    assert.equal(generate.response.status, 200);
+    assert.equal(generate.body.status, 'generated');
+
+    const skillText = readFileSync(path.join(projectDir, '.codex/skills/aaa/SKILL.md'), 'utf8');
+    assert.match(skillText, /This workflow is generated for: codex/);
+    assert.doesNotMatch(skillText, /This workflow is generated for: claude/);
+
+    const generatedWorkflow = JSON.parse(readFileSync(path.join(projectDir, '.codex/skills/aaa/workflow.json'), 'utf8'));
+    assert.deepEqual(generatedWorkflow.targetTools, ['codex']);
+
+    const sourceWorkflow = JSON.parse(readFileSync(sourceWorkflowPath, 'utf8'));
+    assert.deepEqual(sourceWorkflow.targetTools, ['claude']);
   });
 });
 

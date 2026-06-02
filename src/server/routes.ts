@@ -138,8 +138,9 @@ async function handleWorkflow(
       sendJson(res, 400, { errors, error: errors.join('; ') });
       return;
     }
+    const artifactWorkflow = { ...workflow, scope: effectiveScope, targetTools: [body.tool] };
     const result = generateWorkflowSkill({
-      workflow,
+      workflow: artifactWorkflow,
       projectDir: context.projectDir,
       scope: effectiveScope,
       tool: body.tool,
