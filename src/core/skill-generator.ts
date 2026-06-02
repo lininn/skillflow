@@ -69,6 +69,22 @@ ${aliases ? `${aliases}\n` : ''}3. Preserve any remaining user text as initial w
    - \`manual\`: skip unless the user explicitly selected or invoked that path.
 7. If multiple next edges are possible and no unambiguous policy exists, ask the user which path to take.
 8. Do not require or call \`skillflow run\`; this workflow is executed by the current AI agent using these instructions and \`workflow.json\`.
+
+## Host Boundary
+
+This workflow is generated for: ${workflow.targetTools.join(', ')}.
+
+The current host can automatically follow only compatible resources from this workflow. Resources that belong to another tool are manual handoff steps, even when they appear in the workflow graph.
+
+For every manual cross-tool handoff:
+
+1. Stop before the external tool/resource/subcommand runs.
+2. Tell the user which external tool, resource, or subcommand to use.
+3. Tell the user what context or result to pass into that external step.
+4. Ask the user to paste the result back into this chat.
+5. Continue the workflow only after the user provides that result.
+
+Do not claim this generated skill can directly call resources outside the current host boundary.
 `;
 }
 

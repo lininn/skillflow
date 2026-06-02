@@ -184,6 +184,11 @@ test('generated workflow skill includes runtime semantics and workflow json', as
     assert.match(skill, /auto/);
     assert.match(skill, /ask/);
     assert.match(skill, /manual/);
+    assert.match(skill, /Host Boundary/);
+    assert.match(skill, /current host can automatically follow only compatible resources/i);
+    assert.match(skill, /manual handoff/i);
+    assert.match(skill, /paste the result back/i);
+    assert.doesNotMatch(skill, /programmatically invoke another tool/i);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
