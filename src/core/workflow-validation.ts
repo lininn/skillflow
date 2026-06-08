@@ -1,5 +1,15 @@
 import { validateWorkflowDocument } from './schema.js';
-import type { ImportedSkill, Scope, SkillRegistry, ToolName, WorkflowDocument, WorkflowNode } from './types.js';
+import type {
+  CapabilityRegistry,
+  CapabilityResource,
+  HostSurfaceRequirement,
+  ImportedSkill,
+  Scope,
+  SkillRegistry,
+  ToolName,
+  WorkflowDocument,
+  WorkflowNode,
+} from './types.js';
 
 export function validateWorkflowGraph(workflow: WorkflowDocument): string[] {
   const errors = validateWorkflowDocument(workflow);
@@ -94,6 +104,64 @@ export function validateWorkflowCompatibility(
   }
 
   return errors;
+}
+
+export function validateWorkflowCapabilities(
+  workflow: WorkflowDocument,
+  registry: CapabilityRegistry,
+  target: HostSurfaceRequirement,
+): string[] {
+  const errors = validateWorkflowGraph(workflow);
+  const resourceById = new Map<string, CapabilityResource>(registry.resources.map((resource) => [resource.id, resource]));
+  const nodeById = new Map<string, WorkflowNode>(workflow.nodes.map((node) => [node.id, node]));
+  const producedArtifacts = new Set<string>();
+
+  for (const node of workflow.nodes) {
+    const resourceRef = node.resourceRef;
+    if (!resourceRef) {
+      errors.push(`node ${node.id} is missing resourceRef`);
+      continue;
+    }
+    const resource = resourceById.get(resourceRef);
+    if (!resource) {
+      errors.push(`node ${node.id} references unknown capability: ${resourceRef}`);
+      continue;
+    }
+    const entrypointRef = node.entrypointRef;
+    if (!entrypointRef) {
+      errors.push(`node ${node.id} is missing entrypointRef`);
+    } else if (!resource.entrypoints.some((entrypoint) => entrypoint.id === entrypointRef)) {
+      errors.push(`node ${node.id} references unknown entrypoint: ${entrypointRef}`);
+    }
+    if (!resource.policy.requiresHosts.some((host) => host.host === target.host && host.surface === target.surface)) {
+      errors.push(`node ${node.id} capability ${resource.id} is not compatible with target host ${target.host}/${target.surface}`);
+    }
+    for (const artifact of resource.artifacts.consumes.filter((artifact) => artifact.required)) {
+      if (!producedArtifacts.has(artifact.id) && !isWorkflowInputArtifact(artifact.id)) {
+        errors.push(`node ${node.id} requires missing artifact: ${artifact.id}`);
+      }
+    }
+    for (const artifact of resource.artifacts.produces) producedArtifacts.add(artifact.id);
+  }
+
+  for (const edge of workflow.edges) {
+    const to = nodeById.get(edge.to);
+    if (!to?.resourceRef) continue;
+    const toResource = resourceById.get(to.resourceRef);
+    if (!toResource) continue;
+    if (edge.mode === 'auto' && toResource.policy.automation === 'manual') {
+      errors.push(`edge ${edge.id} cannot auto-enter manual capability: ${toResource.id}`);
+    }
+    if (edge.mode === 'auto' && ['filesystem-write', 'destructive', 'network', 'external-service', 'credentialed'].includes(toResource.policy.sideEffect)) {
+      errors.push(`edge ${edge.id} requires ask or manual edge for side effect: ${toResource.policy.sideEffect}`);
+    }
+  }
+
+  return errors;
+}
+
+function isWorkflowInputArtifact(id: string): boolean {
+  return id === 'idea' || id === 'initial-context' || id === 'user-input';
 }
 
 function hasCycle(adjacency: Map<string, string[]>): boolean {

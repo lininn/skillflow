@@ -1,5 +1,16 @@
 import { EDGE_MODES, SUPPORTED_TOOLS } from './constants.js';
-import type { EdgeMode, Scope, ToolName, WorkflowDocument } from './types.js';
+import type {
+  AutomationPolicy,
+  CapabilityConfidence,
+  CapabilityKind,
+  EdgeMode,
+  ExecutionHost,
+  ExecutionSurface,
+  Scope,
+  SideEffect,
+  ToolName,
+  WorkflowDocument,
+} from './types.js';
 
 const scopes: Scope[] = ['global', 'project'];
 const safeCommandNamePattern = /^[a-z0-9_-]+$/;
@@ -30,6 +41,43 @@ export function validateSkillRegistry(value: unknown): string[] {
   if (!registry || typeof registry !== 'object') return ['registry must be an object'];
   if (!Array.isArray(registry.skills)) return ['skills must be an array'];
   return [];
+}
+
+export function validateCapabilityRegistry(value: unknown): string[] {
+  if (!isRecord(value)) return ['capability registry must be an object'];
+  const errors: string[] = [];
+
+  if (value.schemaVersion !== 2) errors.push('schemaVersion must be 2');
+  if (!Array.isArray(value.resources)) {
+    errors.push('resources must be an array');
+    return errors;
+  }
+
+  value.resources.forEach((resource, index) => validateCapabilityResourceRecord(resource, `resources[${index}]`, errors));
+  return errors;
+}
+
+export function validateCapabilityResource(value: unknown, pathPrefix = 'resource'): string[] {
+  const errors: string[] = [];
+  validateCapabilityResourceRecord(value, pathPrefix, errors);
+  return errors;
+}
+
+function validateCapabilityResourceRecord(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push(`${pathPrefix} must be an object`);
+    return;
+  }
+
+  if (!isNonEmptyString(value.id)) errors.push(`${pathPrefix} resource id is required`);
+  if (!isCapabilityKind(value.kind)) errors.push(`${pathPrefix}.kind is invalid`);
+  if (!isNonEmptyString(value.displayName)) errors.push(`${pathPrefix}.displayName is required`);
+  if (!isNonEmptyString(value.description)) errors.push(`${pathPrefix}.description is required`);
+  validateCapabilitySource(value.source, `${pathPrefix}.source`, errors);
+  validateCapabilityEntrypoints(value.entrypoints, `${pathPrefix}.entrypoints`, errors);
+  validateCapabilityArtifacts(value.artifacts, `${pathPrefix}.artifacts`, errors);
+  validateCapabilityPolicy(value.policy, `${pathPrefix}.policy`, errors);
+  if (!isCapabilityConfidence(value.confidence)) errors.push(`${pathPrefix}.confidence is invalid`);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,6 +164,179 @@ function validateEntryDefaults(
       errors.push(`entry.default references unknown node: ${String(nodeId)}`);
     }
   }
+}
+
+function validateCapabilitySource(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push(`${pathPrefix}.type is required`);
+    return;
+  }
+  if (!['skillflow-json', 'profile', 'declared-command', 'declared-skill', 'project-file', 'cli-help', 'manual'].includes(String(value.type))) {
+    errors.push(`${pathPrefix}.type is invalid`);
+  }
+  if (!isNonEmptyString(value.adapter)) errors.push(`${pathPrefix}.adapter is required`);
+  if (!Number.isInteger(value.precedence)) errors.push(`${pathPrefix}.precedence must be an integer`);
+}
+
+function validateCapabilityEntrypoints(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    errors.push(`${pathPrefix} must contain at least one entrypoint`);
+    return;
+  }
+  value.forEach((entrypoint, index) => validateCapabilityEntrypoint(entrypoint, `${pathPrefix}[${index}]`, errors));
+}
+
+function validateCapabilityEntrypoint(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push(`${pathPrefix} must be an object`);
+    return;
+  }
+  if (!isNonEmptyString(value.id)) errors.push(`${pathPrefix}.id is required`);
+  const kind = value.kind;
+  if (!['assistant-command', 'cli', 'skill', 'mcp-tool', 'browser-action', 'manual'].includes(String(kind))) {
+    errors.push(`${pathPrefix}.kind is invalid`);
+    return;
+  }
+
+  validateEntrypointAllowedFields(value, pathPrefix, errors);
+
+  if (kind === 'assistant-command' && !isNonEmptyString(value.commandName)) errors.push(`${pathPrefix}.commandName is required`);
+  if (kind === 'cli' && !isNonEmptyString(value.commandTemplate)) errors.push(`${pathPrefix}.commandTemplate is required`);
+  if (kind === 'skill' && !isNonEmptyString(value.skillName)) errors.push(`${pathPrefix}.skillName is required`);
+  if (kind === 'mcp-tool') {
+    if (!isNonEmptyString(value.server)) errors.push(`${pathPrefix}.server is required`);
+    if (!isNonEmptyString(value.toolName)) errors.push(`${pathPrefix}.toolName is required`);
+  }
+  if (kind === 'browser-action' && !isNonEmptyString(value.actionName)) errors.push(`${pathPrefix}.actionName is required`);
+  if (kind === 'manual') {
+    if (!isNonEmptyString(value.instructions)) errors.push(`${pathPrefix}.instructions is required`);
+    if (!isNonEmptyString(value.expectedResult)) errors.push(`${pathPrefix}.expectedResult is required`);
+  }
+}
+
+function validateEntrypointAllowedFields(value: Record<string, unknown>, pathPrefix: string, errors: string[]): void {
+  const allowedByKind: Record<string, string[]> = {
+    'assistant-command': ['id', 'kind', 'displayName', 'commandName', 'prompt'],
+    cli: ['id', 'kind', 'displayName', 'commandTemplate', 'timeoutMs'],
+    skill: ['id', 'kind', 'displayName', 'skillName', 'subcommand', 'prompt'],
+    'mcp-tool': ['id', 'kind', 'displayName', 'server', 'toolName'],
+    'browser-action': ['id', 'kind', 'displayName', 'actionName'],
+    manual: ['id', 'kind', 'displayName', 'instructions', 'expectedResult'],
+  };
+  const allowed = new Set(allowedByKind[String(value.kind)] ?? []);
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) errors.push(`${pathPrefix}.${key} is not allowed for ${String(value.kind)}`);
+  }
+}
+
+function validateCapabilityArtifacts(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push(`${pathPrefix} must be an object`);
+    return;
+  }
+  validateArtifactList(value.consumes, `${pathPrefix}.consumes`, errors);
+  validateArtifactList(value.produces, `${pathPrefix}.produces`, errors);
+}
+
+function validateArtifactList(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!Array.isArray(value)) {
+    errors.push(`${pathPrefix} must be an array`);
+    return;
+  }
+  value.forEach((artifact, index) => {
+    const artifactPath = `${pathPrefix}[${index}]`;
+    if (!isRecord(artifact)) {
+      errors.push(`${artifactPath} must be an object`);
+      return;
+    }
+    if (!isNonEmptyString(artifact.id)) errors.push(`${artifactPath}.id is required`);
+    if (!['text', 'json', 'markdown', 'path', 'directory', 'diff', 'test-result', 'url', 'screenshot', 'opaque'].includes(String(artifact.type))) {
+      errors.push(`${artifactPath}.type is invalid`);
+    }
+    if (typeof artifact.required !== 'boolean') errors.push(`${artifactPath}.required must be boolean`);
+  });
+}
+
+function validateCapabilityPolicy(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push(`${pathPrefix} must be an object`);
+    return;
+  }
+  if (!isAutomationPolicy(value.automation)) errors.push(`${pathPrefix}.automation is invalid`);
+  if (!isSideEffect(value.sideEffect)) errors.push(`${pathPrefix}.sideEffect is invalid`);
+  if (typeof value.approvalRequired !== 'boolean') errors.push(`${pathPrefix}.approvalRequired must be boolean`);
+  if (typeof value.requiresHumanInput !== 'boolean') errors.push(`${pathPrefix}.requiresHumanInput must be boolean`);
+  validateHostSurfaceRequirements(value.requiresHosts, `${pathPrefix}.requiresHosts`, errors);
+  validateToolRequirements(value.requiresTools, `${pathPrefix}.requiresTools`, errors);
+}
+
+function validateHostSurfaceRequirements(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!Array.isArray(value) || value.length === 0) {
+    errors.push(`${pathPrefix} must contain at least one host`);
+    return;
+  }
+  value.forEach((hostSurface, index) => {
+    const hostPath = `${pathPrefix}[${index}]`;
+    if (!isRecord(hostSurface)) {
+      errors.push(`${hostPath} must be an object`);
+      return;
+    }
+    if (!isExecutionHost(hostSurface.host)) errors.push(`${hostPath}.host is invalid`);
+    if (!isExecutionSurface(hostSurface.surface)) errors.push(`${hostPath}.surface is invalid`);
+  });
+}
+
+function validateToolRequirements(value: unknown, pathPrefix: string, errors: string[]): void {
+  if (!Array.isArray(value)) {
+    errors.push(`${pathPrefix} must be an array`);
+    return;
+  }
+  value.forEach((tool, index) => {
+    const toolPath = `${pathPrefix}[${index}]`;
+    if (!isRecord(tool)) {
+      errors.push(`${toolPath} must be an object`);
+      return;
+    }
+    if (!isNonEmptyString(tool.name)) errors.push(`${toolPath}.name is required`);
+    if (!['required', 'optional', 'unknown'].includes(String(tool.availability))) errors.push(`${toolPath}.availability is invalid`);
+  });
+}
+
+function isCapabilityKind(value: unknown): value is CapabilityKind {
+  return typeof value === 'string' && [
+    'skill',
+    'assistant-slash-command',
+    'assistant-workflow',
+    'local-cli-command',
+    'external-cli-command',
+    'mcp-tool',
+    'browser-action',
+    'file-template',
+    'human-approval',
+    'manual-external-step',
+    'documentation-reference',
+    'workflow',
+  ].includes(value);
+}
+
+function isAutomationPolicy(value: unknown): value is AutomationPolicy {
+  return typeof value === 'string' && ['auto', 'ask', 'manual'].includes(value);
+}
+
+function isSideEffect(value: unknown): value is SideEffect {
+  return typeof value === 'string' && ['none', 'filesystem-read', 'filesystem-write', 'destructive', 'network', 'external-service', 'credentialed'].includes(value);
+}
+
+function isCapabilityConfidence(value: unknown): value is CapabilityConfidence {
+  return typeof value === 'string' && ['high', 'source', 'docs', 'cli-help', 'manual', 'low'].includes(value);
+}
+
+function isExecutionHost(value: unknown): value is ExecutionHost {
+  return typeof value === 'string' && ['claude-code', 'codex', 'cursor', 'local', 'browser', 'mcp', 'human', 'manual'].includes(value);
+}
+
+function isExecutionSurface(value: unknown): value is ExecutionSurface {
+  return typeof value === 'string' && ['skill', 'slash-command', 'shell', 'mcp-tool', 'browser', 'human', 'document'].includes(value);
 }
 
 function isToolName(value: unknown): value is ToolName {
