@@ -33,6 +33,93 @@ export interface SkillRegistry {
   skills: ImportedSkill[];
 }
 
+export type CapabilityKind =
+  | 'skill'
+  | 'assistant-slash-command'
+  | 'assistant-workflow'
+  | 'local-cli-command'
+  | 'external-cli-command'
+  | 'mcp-tool'
+  | 'browser-action'
+  | 'file-template'
+  | 'human-approval'
+  | 'manual-external-step'
+  | 'documentation-reference'
+  | 'workflow';
+
+export type ExecutionHost = 'claude-code' | 'codex' | 'cursor' | 'local' | 'browser' | 'mcp' | 'human' | 'manual';
+export type ExecutionSurface = 'skill' | 'slash-command' | 'shell' | 'mcp-tool' | 'browser' | 'human' | 'document';
+export type AutomationPolicy = 'auto' | 'ask' | 'manual';
+export type SideEffect = 'none' | 'filesystem-read' | 'filesystem-write' | 'destructive' | 'network' | 'external-service' | 'credentialed';
+export type CapabilityConfidence = 'high' | 'source' | 'docs' | 'cli-help' | 'manual' | 'low';
+
+export interface HostSurfaceRequirement {
+  host: ExecutionHost;
+  surface: ExecutionSurface;
+}
+
+export interface ToolRequirement {
+  name: string;
+  version?: string;
+  availability: 'required' | 'optional' | 'unknown';
+}
+
+export interface CapabilityPolicy {
+  automation: AutomationPolicy;
+  sideEffect: SideEffect;
+  approvalRequired: boolean;
+  requiresHumanInput: boolean;
+  requiresHosts: HostSurfaceRequirement[];
+  requiresTools: ToolRequirement[];
+}
+
+export type CapabilityEntrypoint =
+  | { id: string; kind: 'assistant-command'; displayName?: string; commandName: string; prompt?: string }
+  | { id: string; kind: 'cli'; displayName?: string; commandTemplate: string; timeoutMs?: number }
+  | { id: string; kind: 'skill'; displayName?: string; skillName: string; subcommand?: string; prompt?: string }
+  | { id: string; kind: 'mcp-tool'; displayName?: string; server: string; toolName: string }
+  | { id: string; kind: 'browser-action'; displayName?: string; actionName: string }
+  | { id: string; kind: 'manual'; displayName?: string; instructions: string; expectedResult: string };
+
+export interface CapabilityArtifact {
+  id: string;
+  type: 'text' | 'json' | 'markdown' | 'path' | 'directory' | 'diff' | 'test-result' | 'url' | 'screenshot' | 'opaque';
+  required: boolean;
+  schemaRef?: string;
+  description?: string;
+}
+
+export interface CapabilityArtifacts {
+  consumes: CapabilityArtifact[];
+  produces: CapabilityArtifact[];
+}
+
+export interface CapabilitySourceEvidence {
+  type: 'skillflow-json' | 'profile' | 'declared-command' | 'declared-skill' | 'project-file' | 'cli-help' | 'manual';
+  adapter: string;
+  path?: string;
+  command?: string;
+  profile?: string;
+  precedence: number;
+}
+
+export interface CapabilityResource {
+  id: string;
+  kind: CapabilityKind;
+  displayName: string;
+  description: string;
+  source: CapabilitySourceEvidence;
+  entrypoints: CapabilityEntrypoint[];
+  artifacts: CapabilityArtifacts;
+  policy: CapabilityPolicy;
+  confidence: CapabilityConfidence;
+}
+
+export interface CapabilityRegistry {
+  schemaVersion: 2;
+  resources: CapabilityResource[];
+}
+
 export interface WorkflowEntry {
   default: string[];
   allowExplicitNode: boolean;
@@ -43,6 +130,8 @@ export interface WorkflowNode {
   layer: number;
   label: string;
   skillRef: string;
+  resourceRef?: string;
+  entrypointRef?: string;
   subcommand?: string;
   entryAlias?: string;
   prompt: string;
