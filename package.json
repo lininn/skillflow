@@ -1,6 +1,6 @@
 {
   "name": "@lininn/skillflow",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.3",
   "description": "Local skill workflow builder for Claude, Codex, and Cursor",
   "bin": {
     "skillflow": "bin/skillflow.js"
