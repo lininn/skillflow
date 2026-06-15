@@ -1,106 +1,141 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="1200" height="820" role="img" aria-labelledby="title desc">
-  <title id="title">Skillflow Architecture</title>
-  <desc id="desc">Architecture diagram of Skillflow local workflow builder.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" role="img" aria-labelledby="title desc">
+  <title id="title">Skillflow architecture</title>
+  <desc id="desc">Architecture diagram showing local CLI, Node HTTP server, browser UI, core workflow services, local stores, and generated target-tool skill packages.</desc>
+  <style>
+    text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #111827; }
+    .title{font-size:24px;font-weight:700}.subtitle{font-size:13px;fill:#6b7280}.layer-title{font-size:13px;fill:#374151;font-weight:700}
+    .node-title{font-size:14px;font-weight:700}.node-sub{font-size:11px;fill:#6b7280}.label{font-size:11px;fill:#374151}.legend{font-size:12px;fill:#6b7280}.note{font-size:11px;fill:#4b5563}
+  </style>
   <defs>
-    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,3.5 L0,7 Z" fill="#2563eb"/></marker>
-    <marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,3.5 L0,7 Z" fill="#ea580c"/></marker>
-    <marker id="arrow-green" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,3.5 L0,7 Z" fill="#059669"/></marker>
-    <marker id="arrow-purple" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,3.5 L0,7 Z" fill="#7c3aed"/></marker>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.12"/></filter>
-    <style>
-      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif;fill:#111827} .title{font-size:26px;font-weight:800}.subtitle{font-size:14px;fill:#64748b}.layer-title{font-size:14px;font-weight:800;letter-spacing:.12em;fill:#64748b}.node-title{font-size:15px;font-weight:800}.node-sub{font-size:12px;fill:#64748b}.small{font-size:11px;fill:#64748b}.container{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.4;stroke-dasharray:7 5}.card{stroke:#d1d5db;stroke-width:1.4;filter:url(#shadow)} .blue{fill:#eff6ff}.green{fill:#ecfdf5}.amber{fill:#fffbeb}.purple{fill:#f5f3ff}.rose{fill:#fff1f2}.gray{fill:#f9fafb}.edge-blue{stroke:#2563eb;stroke-width:2.2;fill:none;marker-end:url(#arrow-blue)}.edge-orange{stroke:#ea580c;stroke-width:1.8;fill:none;marker-end:url(#arrow-orange)}.edge-green{stroke:#059669;stroke-width:1.8;fill:none;marker-end:url(#arrow-green)}.edge-green-dash{stroke:#059669;stroke-width:1.8;stroke-dasharray:6 4;fill:none;marker-end:url(#arrow-green)}.edge-purple{stroke:#7c3aed;stroke-width:1.8;fill:none;marker-end:url(#arrow-purple)}
-    </style>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/></marker>
+    <marker id="arrow-green" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/></marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/></marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/></marker>
+    <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#111827" flood-opacity="0.10"/></filter>
   </defs>
-  <rect width="1200" height="820" fill="#ffffff"/>
-  <text x="60" y="54" class="title">Skillflow 本地工作流构建器架构</text>
-  <text x="60" y="80" class="subtitle">扫描 Claude / Codex / Cursor 技能资源，设计 workflow.json，并生成目标工具可执行的 SKILL.md + workflow.json。</text>
-  <rect x="50" y="112" width="1100" height="116" rx="24" class="container"/>
-  <text x="74" y="140" class="layer-title">入口与本地 Web UI</text>
-  <rect x="50" y="252" width="1100" height="124" rx="24" class="container"/>
-  <text x="74" y="280" class="layer-title">HTTP API 与服务边界</text>
-  <rect x="50" y="404" width="1100" height="154" rx="24" class="container"/>
-  <text x="74" y="432" class="layer-title">核心编排内核</text>
-  <rect x="50" y="590" width="528" height="146" rx="24" class="container"/>
-  <text x="74" y="618" class="layer-title">本地持久化</text>
-  <rect x="622" y="590" width="528" height="146" rx="24" class="container"/>
-  <text x="646" y="618" class="layer-title">目标工具产物</text>
-  <rect x="96" y="154" width="190" height="54" rx="16" class="card blue"/>
-  <text x="114" y="179" class="node-title">skillflow CLI</text>
-  <text x="114" y="200" class="node-sub">bin/skillflow.js</text>
-  <rect x="330" y="146" width="220" height="70" rx="16" class="card blue"/>
-  <text x="348" y="171" class="node-title">Local Server</text>
-  <text x="348" y="192" class="node-sub">src/server/index.ts</text>
-  <rect x="610" y="146" width="238" height="70" rx="16" class="card blue"/>
-  <text x="628" y="171" class="node-title">Browser UI</text>
-  <text x="628" y="192" class="node-sub">src/web/*</text>
-  <rect x="918" y="150" width="176" height="62" rx="16" class="card blue"/>
-  <text x="936" y="175" class="node-title">User</text>
-  <text x="936" y="196" class="node-sub">设计 / 校验 / 生成</text>
-  <rect x="104" y="292" width="210" height="58" rx="16" class="card amber"/>
-  <text x="122" y="317" class="node-title">API Routes</text>
-  <text x="122" y="338" class="node-sub">registry / workflows</text>
-  <rect x="374" y="292" width="220" height="58" rx="16" class="card amber"/>
-  <text x="392" y="317" class="node-title">Request Validation</text>
-  <text x="392" y="338" class="node-sub">schema + safe body</text>
-  <rect x="654" y="292" width="198" height="58" rx="16" class="card amber"/>
-  <text x="672" y="317" class="node-title">Static Assets</text>
-  <text x="672" y="338" class="node-sub">index.html / JS / CSS</text>
-  <rect x="908" y="292" width="170" height="58" rx="16" class="card amber"/>
-  <text x="926" y="317" class="node-title">HTTP Helpers</text>
-  <text x="926" y="338" class="node-sub">JSON errors</text>
-  <rect x="90" y="450" width="210" height="72" rx="16" class="card purple"/>
-  <text x="108" y="475" class="node-title">Skill Discovery</text>
-  <text x="108" y="496" class="node-sub">known roots + manual import</text>
-  <rect x="328" y="450" width="204" height="72" rx="16" class="card purple"/>
-  <text x="346" y="475" class="node-title">Metadata Normalizer</text>
-  <text x="346" y="496" class="node-sub">frontmatter + aliases</text>
-  <rect x="560" y="450" width="210" height="72" rx="16" class="card purple"/>
-  <text x="578" y="475" class="node-title">Workflow Model</text>
-  <text x="578" y="496" class="node-sub">graph + compatibility</text>
-  <rect x="798" y="450" width="212" height="72" rx="16" class="card purple"/>
-  <text x="816" y="475" class="node-title">Skill Generator</text>
-  <text x="816" y="496" class="node-sub">runtime contract</text>
-  <rect x="128" y="646" width="194" height="58" rx="16" class="card green"/>
-  <text x="146" y="671" class="node-title">Capability Kernel</text>
-  <text x="146" y="692" class="node-sub">v2 resources</text>
-  <rect x="360" y="646" width="170" height="58" rx="16" class="card green"/>
-  <text x="378" y="671" class="node-title">Registry</text>
-  <text x="378" y="692" class="node-sub">skills/index.json</text>
-  <rect x="664" y="646" width="210" height="58" rx="16" class="card green"/>
-  <text x="682" y="671" class="node-title">Workflow Source</text>
-  <text x="682" y="692" class="node-sub">.skillflow/workflows</text>
-  <rect x="914" y="646" width="190" height="58" rx="16" class="card rose"/>
-  <text x="932" y="671" class="node-title">Generated Skill</text>
-  <text x="932" y="692" class="node-sub">SKILL.md + workflow.json</text>
-  <path d="M286,181 L330,181" class="edge-orange"/>
-  <path d="M550,181 L610,181" class="edge-blue"/>
-  <path d="M848,181 L918,181" class="edge-blue"/>
-  <path d="M729,216 L729,292" class="edge-blue"/>
-  <path d="M610,181 C500,226 302,240 209,292" class="edge-blue"/>
-  <path d="M314,321 L374,321" class="edge-orange"/>
-  <path d="M594,321 L654,321" class="edge-orange"/>
-  <path d="M852,321 L908,321" class="edge-orange"/>
-  <path d="M209,350 L195,450" class="edge-blue"/>
-  <path d="M314,350 C384,386 408,413 430,450" class="edge-blue"/>
-  <path d="M484,350 C530,386 598,411 665,450" class="edge-blue"/>
-  <path d="M773,350 C820,386 870,414 904,450" class="edge-blue"/>
-  <path d="M300,486 L328,486" class="edge-purple"/>
-  <path d="M532,486 L560,486" class="edge-purple"/>
-  <path d="M770,486 L798,486" class="edge-purple"/>
-  <path d="M195,522 C180,574 206,616 225,646" class="edge-green-dash"/>
-  <path d="M430,522 C424,576 436,612 445,646" class="edge-green-dash"/>
-  <path d="M665,522 C668,570 725,610 769,646" class="edge-green-dash"/>
-  <path d="M904,522 C958,570 990,610 1009,646" class="edge-green"/>
-  <path d="M530,675 L664,675" class="edge-green"/>
-  <path d="M874,675 L914,675" class="edge-green"/>
-  <rect x="60" y="758" width="1080" height="42" rx="14" fill="#f8fafc" stroke="#e2e8f0"/>
-  <line x1="90" y1="779" x2="132" y2="779" stroke="#2563eb" stroke-width="3"/>
-  <text x="144" y="784" class="small">主要请求 / 数据流</text>
-  <line x1="310" y1="779" x2="352" y2="779" stroke="#ea580c" stroke-width="3"/>
-  <text x="364" y="784" class="small">控制 / 启动</text>
-  <line x1="500" y1="779" x2="542" y2="779" stroke="#7c3aed" stroke-width="3"/>
-  <text x="554" y="784" class="small">核心转换</text>
-  <line x1="690" y1="779" x2="732" y2="779" stroke="#059669" stroke-width="3"/>
-  <text x="744" y="784" class="small">本地读写 / 生成</text>
-  <text x="62" y="742" class="small">运行边界：Skillflow 只生成目标工具技能，不直接替用户调用 Claude / Codex / Cursor；跨工具节点通过 manual handoff。</text>
+  <rect width="1200" height="780" fill="#ffffff"/>
+  <text x="60" y="48" class="title">Skillflow Architecture</text>
+  <text x="60" y="72" class="subtitle">Local-first workflow builder: scan local skills, compose workflows, validate graphs, and generate target-tool skill packages.</text>
+  <g transform="translate(805,32)"><rect x="0" y="0" width="335" height="72" rx="10" fill="#ffffff" stroke="#e5e7eb"/>
+    <line x1="14" y1="18" x2="40" y2="18" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+    <text x="48" y="22" class="legend">API / request</text>
+    <line x1="174" y1="18" x2="200" y2="18" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
+    <text x="208" y="22" class="legend">startup control</text>
+    <line x1="14" y1="44" x2="40" y2="44" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+    <text x="48" y="48" class="legend">state read/write</text>
+    <line x1="174" y1="44" x2="200" y2="44" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+    <text x="208" y="48" class="legend">scan / generate</text>
+  </g>
+  <rect x="40" y="112" width="1120" height="130" rx="16" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="58" y="136" class="layer-title">Entry and local web runtime</text>
+  <rect x="40" y="280" width="1120" height="175" rx="16" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="58" y="304" class="layer-title">Core workflow services</text>
+  <rect x="40" y="495" width="1120" height="105" rx="16" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="58" y="519" class="layer-title">Local-first storage</text>
+  <rect x="40" y="640" width="1120" height="95" rx="16" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="58" y="664" class="layer-title">Generated target-tool packages</text>
+  <rect x="70" y="155" width="130" height="58" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+  <text x="135.0" y="178" text-anchor="middle" class="node-title">User</text>
+  <text x="135.0" y="197" text-anchor="middle" class="node-sub">runs skillflow ui</text>
+  <rect x="250" y="155" width="150" height="58" rx="10" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+  <text x="325.0" y="178" text-anchor="middle" class="node-title">CLI</text>
+  <text x="325.0" y="197" text-anchor="middle" class="node-sub">bin + commander</text>
+  <rect x="460" y="155" width="170" height="58" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5" filter="url(#soft-shadow)"/>
+  <text x="545.0" y="178" text-anchor="middle" class="node-title">Local Server</text>
+  <text x="545.0" y="197" text-anchor="middle" class="node-sub">Node HTTP server</text>
+  <rect x="700" y="155" width="170" height="58" rx="10" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.5"/>
+  <text x="785.0" y="178" text-anchor="middle" class="node-title">API Router</text>
+  <text x="785.0" y="197" text-anchor="middle" class="node-sub">/api endpoints</text>
+  <rect x="950" y="155" width="170" height="58" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5" filter="url(#soft-shadow)"/>
+  <text x="1035.0" y="178" text-anchor="middle" class="node-title">Browser UI</text>
+  <text x="1035.0" y="197" text-anchor="middle" class="node-sub">visual designer</text>
+  <rect x="700" y="222" width="170" height="36" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="785.0" y="245" text-anchor="middle" class="node-title">Static Assets</text>
+  <text x="785.0" y="264" text-anchor="middle" class="node-sub">HTML / JS / CSS</text>
+  <line x1="200" y1="184" x2="250" y2="184" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <rect x="206" y="132" width="30.3" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="212" y="145" class="label">run</text>
+  <line x1="400" y1="184" x2="460" y2="184" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
+  <rect x="406" y="132" width="42.5" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="412" y="145" class="label">parse</text>
+  <line x1="630" y1="184" x2="700" y2="184" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="636" y="132" width="42.5" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="642" y="145" class="label">serve</text>
+  <line x1="870" y1="184" x2="950" y2="184" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="876" y="132" width="66.9" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="882" y="145" class="label">JSON APIs</text>
+  <line x1="785" y1="213" x2="785" y2="222" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-gray)" stroke-dasharray="4 3"/>
+  <rect x="798" y="208" width="48.6" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="804" y="221" class="label">static</text>
+  <rect x="80" y="335" width="170" height="70" rx="10" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5"/>
+  <text x="165.0" y="358" text-anchor="middle" class="node-title">Skill Discovery</text>
+  <text x="165.0" y="377" text-anchor="middle" class="node-sub">known roots + commands</text>
+  <rect x="300" y="335" width="170" height="70" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+  <text x="385.0" y="358" text-anchor="middle" class="node-title">Registry Storage</text>
+  <text x="385.0" y="377" text-anchor="middle" class="node-sub">global + project</text>
+  <rect x="520" y="335" width="170" height="70" rx="10" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+  <text x="605.0" y="358" text-anchor="middle" class="node-title">Workflow Validator</text>
+  <text x="605.0" y="377" text-anchor="middle" class="node-sub">schema + graph + scope</text>
+  <rect x="740" y="335" width="170" height="70" rx="10" fill="#faf5ff" stroke="#e9d5ff" stroke-width="1.5"/>
+  <text x="825.0" y="358" text-anchor="middle" class="node-title">Skill Generator</text>
+  <text x="825.0" y="377" text-anchor="middle" class="node-sub">render SKILL.md</text>
+  <rect x="960" y="335" width="170" height="70" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+  <text x="1045.0" y="358" text-anchor="middle" class="node-title">Recovery Helpers</text>
+  <text x="1045.0" y="377" text-anchor="middle" class="node-sub">run + task hydration</text>
+  <path d="M785 258 L785 292 L165 292 L165 335" fill="none" stroke="#7c3aed" stroke-width="1.9" marker-end="url(#arrow-purple)"/>
+  <rect x="165" y="271" width="36.4" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="171" y="284" class="label">scan</text>
+  <path d="M785 258 L785 292 L385 292 L385 335" fill="none" stroke="#16a34a" stroke-width="1.9" marker-end="url(#arrow-green)"/>
+  <rect x="385" y="271" width="60.8" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="391" y="284" class="label">registry</text>
+  <path d="M785 258 L785 292 L605 292 L605 335" fill="none" stroke="#2563eb" stroke-width="1.9" marker-end="url(#arrow-blue)"/>
+  <rect x="605" y="271" width="60.8" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="611" y="284" class="label">validate</text>
+  <path d="M785 258 L785 292 L825 292 L825 335" fill="none" stroke="#7c3aed" stroke-width="1.9" marker-end="url(#arrow-purple)"/>
+  <rect x="825" y="271" width="60.8" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="831" y="284" class="label">generate</text>
+  <path d="M785 258 L785 292 L1045 292 L1045 335" fill="none" stroke="#16a34a" stroke-width="1.9" marker-end="url(#arrow-green)" stroke-dasharray="5 4"/>
+  <rect x="1045" y="271" width="54.7" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="1051" y="284" class="label">recover</text>
+  <rect x="90" y="535" width="170" height="46" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="175.0" y="558" text-anchor="middle" class="node-title">Known Skill Roots</text>
+  <text x="175.0" y="577" text-anchor="middle" class="node-sub">Claude / Codex / Cursor</text>
+  <rect x="320" y="535" width="190" height="46" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="415.0" y="558" text-anchor="middle" class="node-title">Skill Indexes</text>
+  <text x="415.0" y="577" text-anchor="middle" class="node-sub">~/.skillflow + project</text>
+  <rect x="550" y="535" width="190" height="46" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="645.0" y="558" text-anchor="middle" class="node-title">Workflow Store</text>
+  <text x="645.0" y="577" text-anchor="middle" class="node-sub">.skillflow/workflows</text>
+  <rect x="780" y="535" width="190" height="46" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="875.0" y="558" text-anchor="middle" class="node-title">Run State Store</text>
+  <text x="875.0" y="577" text-anchor="middle" class="node-sub">.skillflow/runs</text>
+  <line x1="165" y1="405" x2="165" y2="535" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)"/>
+  <rect x="172" y="462" width="60.8" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="178" y="475" class="label">discover</text>
+  <line x1="385" y1="405" x2="415" y2="535" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <rect x="414" y="462" width="54.7" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="420" y="475" class="label">persist</text>
+  <line x1="605" y1="405" x2="645" y2="535" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="644" y="462" width="91.3" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="650" y="475" class="label">read workflow</text>
+  <path d="M1045 405 L1045 470 L875 470 L875 535" fill="none" stroke="#16a34a" stroke-width="1.7" marker-end="url(#arrow-green)" stroke-dasharray="5 4"/>
+  <rect x="938" y="449" width="66.9" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="944" y="462" class="label">run state</text>
+  <rect x="606" y="590" width="330" height="20" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="771" y="604" text-anchor="middle" class="note">generator reads registry + workflow, then writes selected target dirs</text>
+  <rect x="250" y="675" width="190" height="48" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="345.0" y="698" text-anchor="middle" class="node-title">Claude Skill</text>
+  <text x="345.0" y="717" text-anchor="middle" class="node-sub">SKILL.md + workflow.json</text>
+  <rect x="505" y="675" width="190" height="48" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="600.0" y="698" text-anchor="middle" class="node-title">Codex Skill</text>
+  <text x="600.0" y="717" text-anchor="middle" class="node-sub">SKILL.md + workflow.json</text>
+  <rect x="760" y="675" width="190" height="48" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="855.0" y="698" text-anchor="middle" class="node-title">Cursor Skill</text>
+  <text x="855.0" y="717" text-anchor="middle" class="node-sub">SKILL.md + workflow.json</text>
+  <path d="M825 405 L825 625 L345 625 L345 675" fill="none" stroke="#7c3aed" stroke-width="2.1" marker-end="url(#arrow-purple)"/>
+  <rect x="586" y="604" width="97.4" height="18" rx="5" fill="#ffffff" opacity="0.95"/>
+  <text x="592" y="617" class="label">write packages</text>
+  <path d="M825 405 L825 625 L600 625 L600 675" fill="none" stroke="#7c3aed" stroke-width="2.1" marker-end="url(#arrow-purple)"/>
+  <path d="M825 405 L825 625 L855 625 L855 675" fill="none" stroke="#7c3aed" stroke-width="2.1" marker-end="url(#arrow-purple)"/>
 </svg>
