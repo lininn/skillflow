@@ -140,6 +140,7 @@
               <p>扫描 Claude / Codex / Cursor，或像上传文件一样选择文件夹导入；保存后可用于工作流节点。</p>
             </div>
             <div class="actions">
+              <button data-jump-tab="workflow" class="secondary-button" type="button">进入工作流构建</button>
               <button data-scan-proxy class="primary-button" type="button">扫描已知目录</button>
             </div>
           </div>
@@ -198,92 +199,81 @@
         </section>
 
         <section id="workflowPanel" class="panel" aria-labelledby="workflowTitle">
-          <div class="section-head card section-card">
-            <div>
+          <div class="workflow-command card">
+            <div class="workflow-command-title">
               <p class="eyebrow">Builder</p>
-              <h3 id="workflowTitle">工作流构建</h3>
-              <p>先定义名称和层级，再进入设计器配置连线提示词、节点提示词和分支模式。</p>
+              <h3 id="workflowTitle">构建设置</h3>
             </div>
-            <div class="actions">
-              <button id="createWorkflow" class="primary-button" type="button">进入设计器</button>
+            <div class="form-grid compact-form">
+              <label>
+                工作流名称
+                <input id="workflowDisplayName" type="text" value="AAA 工作流">
+              </label>
+              <label>
+                英文命令名
+                <input id="workflowName" type="text" value="aaa">
+              </label>
+              <label>
+                Scope
+                <select id="workflowScope">
+                  <option value="project">project</option>
+                  <option value="global">global</option>
+                </select>
+              </label>
+              <label>
+                目标工具
+                <select id="targetTool">
+                  <option value="codex">codex</option>
+                  <option value="claude">claude</option>
+                  <option value="cursor">cursor</option>
+                </select>
+              </label>
+            </div>
+            <div class="workflow-steps" aria-label="工作流构建步骤">
+              <span class="active">1 定义</span>
+              <span>2 选资源</span>
+              <span>3 连线</span>
+              <span>4 生成</span>
             </div>
           </div>
 
-          <ol class="stepper" aria-label="工作流构建步骤">
-            <li class="active"><span>1</span>定义</li>
-            <li><span>2</span>选择层级</li>
-            <li><span>3</span>设计连线</li>
-            <li><span>4</span>生成</li>
-          </ol>
-
-          <div class="form-grid card">
-            <label>
-              工作流名称
-              <input id="workflowDisplayName" type="text" value="AAA 工作流">
-            </label>
-            <label>
-              英文命令名
-              <input id="workflowName" type="text" value="aaa">
-            </label>
-            <label>
-              Scope
-              <select id="workflowScope">
-                <option value="project">project</option>
-                <option value="global">global</option>
-              </select>
-            </label>
-            <label>
-              目标工具
-              <select id="targetTool">
-                <option value="codex">codex</option>
-                <option value="claude">claude</option>
-                <option value="cursor">cursor</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="layer-toolbar card">
-            <div>
-              <h4>层级选择</h4>
-              <p>每次只配置一层。选完当前层后点击下一步，上一层会收起。</p>
-            </div>
-            <div class="actions">
-              <button id="addLayer" class="secondary-button" type="button">下一步</button>
-            </div>
-          </div>
           <div class="resource-filters card">
-            <label>
-              搜索
-              <input id="workflowResourceSearch" type="search" placeholder="搜索 skill / command">
-            </label>
-            <label>
-              工具
-              <select id="workflowToolFilter">
-                <option value="all">全部工具</option>
-                <option value="claude">Claude</option>
-                <option value="codex">Codex</option>
-                <option value="cursor">Cursor</option>
-                <option value="manual">人工导入</option>
-              </select>
-            </label>
-            <label>
-              Scope
-              <select id="workflowScopeFilter">
-                <option value="all">全部 scope</option>
-                <option value="global">global</option>
-                <option value="project">project</option>
-              </select>
-            </label>
-            <label class="compat-toggle">
-              <input id="showIncompatibleResources" type="checkbox">
-              显示不兼容资源
-            </label>
-            <p class="compat-note">跨工具节点只能手动交接。当前宿主无法自动执行另一个工具的 Skill。</p>
-          </div>
-          <div class="resource-tabs" role="tablist" aria-label="资源类型">
-            <button class="resource-tab active" data-kind="all" type="button">全部</button>
-            <button class="resource-tab" data-kind="skill" type="button">Skills</button>
-            <button class="resource-tab" data-kind="command" type="button">Commands</button>
+            <div class="resource-filter-row">
+              <label class="resource-search">
+                搜索
+                <input id="workflowResourceSearch" type="search" placeholder="搜索 skill / command">
+              </label>
+              <label>
+                工具
+                <select id="workflowToolFilter">
+                  <option value="all">全部工具</option>
+                  <option value="claude">Claude</option>
+                  <option value="codex">Codex</option>
+                  <option value="cursor">Cursor</option>
+                  <option value="manual">人工导入</option>
+                </select>
+              </label>
+              <label>
+                Scope
+                <select id="workflowScopeFilter">
+                  <option value="all">全部 scope</option>
+                  <option value="global">global</option>
+                  <option value="project">project</option>
+                </select>
+              </label>
+              <label class="compat-toggle">
+                <input id="showIncompatibleResources" type="checkbox">
+                显示不兼容资源
+              </label>
+            </div>
+            <div class="resource-filter-meta">
+              <div class="resource-tabs" role="tablist" aria-label="资源类型">
+                <button class="resource-tab active" data-kind="all" type="button">全部</button>
+                <button class="resource-tab" data-kind="skill" type="button">Skills</button>
+                <button class="resource-tab" data-kind="command" type="button">Commands</button>
+              </div>
+              <p class="compat-note">跨工具节点需手动交接。</p>
+            </div>
           </div>
           <div id="layerBuilder" class="layer-builder"></div>
         </section>
@@ -353,6 +343,6 @@
       </main>
     </div>
 
-    <script src="/app.js"></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

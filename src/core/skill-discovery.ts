@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { CLAUDE_COMMANDS_DIR, SUPPORTED_TOOLS, TOOL_SKILL_DIRS } from './constants.js';
@@ -83,43 +84,43 @@ function compareVersionLike(a: string, b: string): number {
   return a.localeCompare(b);
 }
 
-export function discoverSkillsInRoot(root: SkillRoot): DiscoveredSkill[] {
-  if (!fs.existsSync(root.path)) return [];
+export async function discoverSkillsInRoot(root: SkillRoot): Promise<DiscoveredSkill[]> {
+  if (!(await pathExists(root.path))) return [];
 
   if (root.kind === 'command') {
-    return findCommandFiles(root.path)
+    return (await findCommandFiles(root.path))
       .map((sourcePath) => ({ sourcePath, tool: root.tool, scope: root.scope, kind: 'command', rootPath: root.path }));
   }
 
-  return findSkillDirs(root.path)
+  return (await findSkillDirs(root.path))
     .map((sourcePath) => ({ sourcePath, tool: root.tool, scope: root.scope, kind: 'skill', rootPath: root.path }));
 }
 
-export function discoverManualPath(sourcePath: string): DiscoveredSkill[] {
-  if (!fs.existsSync(sourcePath)) return [];
-  const stat = fs.statSync(sourcePath);
+export async function discoverManualPath(sourcePath: string): Promise<DiscoveredSkill[]> {
+  if (!(await pathExists(sourcePath))) return [];
+  const stat = await fsp.stat(sourcePath);
   if (!stat.isDirectory()) return [];
 
-  if (fs.existsSync(path.join(sourcePath, 'SKILL.md'))) {
+  if (await pathExists(path.join(sourcePath, 'SKILL.md'))) {
     return [{ sourcePath, tool: 'manual', scope: 'project', kind: 'skill' }];
   }
 
-  return findSkillDirs(sourcePath)
+  return (await findSkillDirs(sourcePath))
     .map((candidate) => ({ sourcePath: candidate, tool: 'manual', scope: 'project', kind: 'skill' }));
 }
 
-function findSkillDirs(root: string): string[] {
+async function findSkillDirs(root: string): Promise<string[]> {
   const found: string[] = [];
   const queue = [root];
 
   while (queue.length > 0) {
     const current = queue.shift();
-    if (!current || !fs.existsSync(current)) continue;
+    if (!current || !(await pathExists(current))) continue;
 
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+    for (const entry of await fsp.readdir(current, { withFileTypes: true })) {
+      if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
       const child = path.join(current, entry.name);
-      if (fs.existsSync(path.join(child, 'SKILL.md'))) {
+      if (await pathExists(path.join(child, 'SKILL.md'))) {
         found.push(child);
       } else {
         queue.push(child);
@@ -130,15 +131,15 @@ function findSkillDirs(root: string): string[] {
   return found.sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
 }
 
-function findCommandFiles(root: string): string[] {
+async function findCommandFiles(root: string): Promise<string[]> {
   const found: string[] = [];
   const queue = [root];
 
   while (queue.length > 0) {
     const current = queue.shift();
-    if (!current || !fs.existsSync(current)) continue;
+    if (!current || !(await pathExists(current))) continue;
 
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+    for (const entry of await fsp.readdir(current, { withFileTypes: true })) {
       const child = path.join(current, entry.name);
       if (entry.isDirectory()) {
         queue.push(child);
@@ -149,4 +150,13 @@ function findCommandFiles(root: string): string[] {
   }
 
   return found.sort((a, b) => a.localeCompare(b));
+}
+
+async function pathExists(filePath: string): Promise<boolean> {
+  try {
+    await fsp.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
 }

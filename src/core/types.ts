@@ -135,6 +135,8 @@ export interface WorkflowNode {
   subcommand?: string;
   entryAlias?: string;
   prompt: string;
+  x?: number;
+  y?: number;
 }
 
 export interface WorkflowEdge {
@@ -156,4 +158,116 @@ export interface WorkflowDocument {
   entry: WorkflowEntry;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
+}
+
+export type WorkflowRunStatus = 'running' | 'paused' | 'blocked' | 'needs_input' | 'recovering' | 'completed' | 'failed' | 'cancelled';
+export type WorkflowTaskStatus = 'ready' | 'running' | 'waiting' | 'blocked' | 'completed' | 'failed' | 'skipped';
+export type WorkflowArtifactKind = 'summary' | 'json' | 'markdown' | 'handoff' | 'opaque';
+export type RecoveryLoadPolicy = 'declared_dependencies_only';
+
+export interface WorkflowRunIndexEntry {
+  runId: string;
+  workflowId: string;
+  workflowName?: string;
+  status: WorkflowRunStatus;
+  currentNodeId?: string | null;
+  updatedAt: string;
+  summary?: string;
+}
+
+export interface WorkflowRunIndex {
+  activeRunIds: string[];
+  runs: WorkflowRunIndexEntry[];
+}
+
+export interface WorkflowPendingTask {
+  id: string;
+  nodeId: string;
+  status: WorkflowTaskStatus;
+  priority?: number;
+  dependencyDepth?: number;
+  createdAt?: string;
+  summary: string;
+}
+
+export interface WorkflowPendingState {
+  nodes: string[];
+  tasks: WorkflowPendingTask[];
+}
+
+export interface WorkflowDependencyRef {
+  id: string;
+  kind: string;
+  ref: string;
+  required?: boolean;
+}
+
+export interface WorkflowArtifactRef {
+  id: string;
+  kind: WorkflowArtifactKind;
+  summaryPath?: string;
+  dataPath?: string;
+  hash?: string;
+}
+
+export interface WorkflowRecoveryBudget {
+  loadPolicy: RecoveryLoadPolicy;
+  maxSummaryTokensPerArtifact: number;
+  maxTotalRecoveryTokens: number;
+  maxArtifactsLoaded: number;
+  maxDependencyDepth: number;
+}
+
+export interface WorkflowFailureState {
+  attempts?: number;
+  lastError?: string;
+  retryable?: boolean;
+  blockedReason?: string;
+}
+
+export interface WorkflowRunState {
+  schemaVersion: 1;
+  workflowId: string;
+  workflowVersion?: string;
+  workflowHash: string;
+  runId: string;
+  status: WorkflowRunStatus;
+  completedNodeIds: string[];
+  currentNodeId?: string | null;
+  nextNodeId?: string | null;
+  pending: WorkflowPendingState;
+  dependencyRefs: WorkflowDependencyRef[];
+  artifactRefs: WorkflowArtifactRef[];
+  lastHandoff?: string | null;
+  failure?: WorkflowFailureState | null;
+  recovery: WorkflowRecoveryBudget;
+}
+
+export interface WorkflowHandoffRef {
+  id: string;
+  path: string;
+  hash?: string;
+}
+
+export interface WorkflowRecoveryEvent {
+  seq: number;
+  type: string;
+  timestamp: string;
+  runId: string;
+  message?: string;
+  data?: Record<string, unknown>;
+}
+
+export interface LoadedRecoveryContextEntry {
+  ref: string;
+  reason: string;
+  tokensEstimate: number;
+  hash?: string;
+}
+
+export interface LoadedRecoveryContextManifest {
+  runId: string;
+  taskId: string;
+  loaded: LoadedRecoveryContextEntry[];
+  totalTokensEstimate: number;
 }

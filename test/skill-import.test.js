@@ -56,9 +56,9 @@ test('root and manual scans return nested child skill directories with SKILL.md'
     writeSkill(path.join(dir, '.system'), 'skill-creator', '---\nname: skill-creator\n---\n# Skill Creator\n');
     mkdirSync(path.join(dir, 'not-a-skill'), { recursive: true });
 
-    assert.deepEqual(discoverManualPath(dir).map((item) => path.basename(item.sourcePath)), ['alpha', 'skill-creator']);
+    assert.deepEqual((await discoverManualPath(dir)).map((item) => path.basename(item.sourcePath)), ['alpha', 'skill-creator']);
     assert.deepEqual(
-      discoverSkillsInRoot({ tool: 'codex', scope: 'global', path: dir }).map((item) => path.basename(item.sourcePath)),
+      (await discoverSkillsInRoot({ tool: 'codex', scope: 'global', path: dir })).map((item) => path.basename(item.sourcePath)),
       ['alpha', 'skill-creator'],
     );
   } finally {

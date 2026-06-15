@@ -1,0 +1,18 @@
+export const state = {
+  registry: { skills: [] },
+  layers: [[]],
+  activeLayerIndex: 0,
+  workflowResourceKind: 'all',
+  workflow: null,
+  pendingEdgeFrom: null,
+  dragEdge: null,
+  selectedNodeId: null,
+  selectedEdgeId: null,
+  inspectorCollapsed: false,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
+  isSpacePanning: false,
+  panDrag: null,
+  els: {},
+};

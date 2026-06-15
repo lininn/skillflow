@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -105,6 +105,41 @@ async function jsonFetch(baseUrl, pathname, options = {}) {
   });
 }
 
+async function rawRequest(baseUrl, pathname, options = {}) {
+  const url = new URL(pathname, baseUrl);
+  const body = options.body ?? '';
+
+  return await new Promise((resolve, reject) => {
+    const request = http.request({
+      hostname: url.hostname,
+      port: url.port,
+      path: url.pathname,
+      method: options.method || 'POST',
+      headers: {
+        'content-type': options.contentType || 'application/json',
+        'content-length': Buffer.byteLength(body),
+      },
+    }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({
+          response: {
+            status: response.statusCode,
+            headers: response.headers,
+          },
+          body: text ? JSON.parse(text) : {},
+        });
+      });
+    });
+
+    request.on('error', reject);
+    request.write(body);
+    request.end();
+  });
+}
+
 test('health endpoint returns ok', async () => {
   await withServer(async ({ baseUrl }) => {
     const { response, body } = await jsonFetch(baseUrl, '/api/health');
@@ -112,6 +147,70 @@ test('health endpoint returns ok', async () => {
     assert.equal(response.status, 200);
     assert.equal(body.ok, true);
     assert.equal(body.name, 'Skillflow');
+  });
+});
+
+test('api returns structured 400 for malformed json', async () => {
+  await withServer(async ({ baseUrl }) => {
+    const { response, body } = await rawRequest(baseUrl, '/api/registry', {
+      method: 'POST',
+      body: '{"skills":',
+    });
+
+    assert.equal(response.status, 400);
+    assert.equal(response.headers['content-type'], 'application/json; charset=utf-8');
+    assert.equal(response.headers['access-control-allow-origin'], '*');
+    assert.match(body.error, /invalid json/i);
+    assert.equal(body.code, 'invalid_json');
+  });
+});
+
+test('api returns structured 413 for oversized json body', async () => {
+  await withServer(async ({ baseUrl }) => {
+    const { response, body } = await rawRequest(baseUrl, '/api/registry', {
+      method: 'POST',
+      body: JSON.stringify({ skills: [], padding: 'x'.repeat(1024 * 1024 + 1) }),
+    });
+
+    assert.equal(response.status, 413);
+    assert.match(body.error, /too large/i);
+    assert.equal(body.code, 'body_too_large');
+  });
+});
+
+test('api validates request bodies before using them', async () => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    const invalidRegistry = await jsonFetch(baseUrl, '/api/registry', {
+      method: 'POST',
+      body: { skills: 'not-an-array' },
+    });
+    assert.equal(invalidRegistry.response.status, 400);
+    assert.match(invalidRegistry.body.error, /invalid registry/i);
+
+    const invalidImport = await jsonFetch(baseUrl, '/api/skills/import', {
+      method: 'POST',
+      body: { sourcePath: 123 },
+    });
+    assert.equal(invalidImport.response.status, 400);
+    assert.match(invalidImport.body.error, /sourcePath/i);
+
+    const invalidWorkflow = await jsonFetch(baseUrl, '/api/workflows/aaa', {
+      method: 'PUT',
+      body: { name: 'aaa' },
+    });
+    assert.equal(invalidWorkflow.response.status, 400);
+    assert.match(invalidWorkflow.body.error, /invalid workflow/i);
+
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: sampleRegistry(projectDir) });
+    await jsonFetch(baseUrl, '/api/workflows/aaa', { method: 'PUT', body: sampleWorkflow() });
+
+    const invalidGenerate = await jsonFetch(baseUrl, '/api/workflows/aaa/generate', {
+      method: 'POST',
+      body: { tool: 'unknown', scope: 'project' },
+    });
+    assert.equal(invalidGenerate.response.status, 400);
+    assert.match(invalidGenerate.body.error, /tool/i);
+    assert.equal(existsSync(path.join(projectDir, '.codex/skills/aaa')), false);
   });
 });
 
@@ -165,6 +264,35 @@ test('workflow save and validate endpoints persist valid workflow', async () => 
     });
     assert.equal(validate.response.status, 200);
     assert.deepEqual(validate.body.errors, []);
+  });
+});
+
+test('workflow save hydrates registry when a draft references known but unregistered resources', async () => {
+  await withServer(async ({ baseUrl, projectDir }) => {
+    const skillDir = path.join(projectDir, '.codex', 'skills', 'brainstorming');
+    mkdirSync(skillDir, { recursive: true });
+    writeFileSync(path.join(skillDir, 'SKILL.md'), '---\nname: brainstorming\n---\n# Brainstorming\n');
+    await jsonFetch(baseUrl, '/api/registry', { method: 'POST', body: { skills: [] } });
+
+    const workflow = {
+      ...sampleWorkflow(),
+      nodes: [
+        { id: 'brainstorming-1-1', layer: 1, label: 'brainstorming', skillRef: 'codex-project-brainstorming', entryAlias: 'a1', prompt: '' },
+      ],
+      edges: [],
+      entry: { default: ['brainstorming-1-1'], allowExplicitNode: true },
+    };
+
+    const save = await jsonFetch(baseUrl, '/api/workflows/aaa', {
+      method: 'PUT',
+      body: workflow,
+    });
+
+    assert.equal(save.response.status, 200);
+    assert.deepEqual(save.body.errors, []);
+
+    const registry = await jsonFetch(baseUrl, '/api/registry');
+    assert.equal(registry.body.registry.skills.some((skill) => skill.id === 'codex-project-brainstorming'), true);
   });
 });
 

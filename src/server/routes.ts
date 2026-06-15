@@ -6,7 +6,16 @@ import { generateWorkflowSkill } from '../core/skill-generator.js';
 import { readVisibleSkillRegistry, readWorkflow, resolveStorageRoot, writeVisibleSkillRegistry, writeWorkflow } from '../core/storage.js';
 import { deriveWorkflowScope, validateWorkflowCompatibility, validateWorkflowGraph, validateWorkflowResourceScope } from '../core/workflow-validation.js';
 import { writeSourceSkillflowMetadata } from '../core/skill-registry.js';
-import type { ImportedSkill, Scope, SkillRegistry, ToolName, WorkflowDocument } from '../core/types.js';
+import type { ImportedSkill, SkillRegistry, WorkflowDocument } from '../core/types.js';
+import { isHttpError, readJsonBody, sendError, sendHttpError, sendJson } from './http.js';
+import {
+  parseGenerateRequest,
+  parseRegistryRequest,
+  parseSkillImportRequest,
+  parseSkillScanRequest,
+  parseWorkflowRequest,
+  parseWriteMetadataRequest,
+} from './request-validation.js';
 
 export interface RouteContext {
   projectDir: string;
@@ -17,6 +26,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, conte
   if (!url.pathname.startsWith('/api/')) return false;
 
   try {
+    if (req.method === 'OPTIONS') {
+      sendJson(res, 204, {});
+      return true;
+    }
+
     if (req.method === 'GET' && url.pathname === '/api/health') {
       sendJson(res, 200, { ok: true, name: 'Skillflow' });
       return true;
@@ -38,7 +52,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, conte
     }
 
     if (url.pathname === '/api/skills/write-metadata' && req.method === 'POST') {
-      const body = await readJson(req);
+      const body = parseWriteMetadataRequest(await readJsonBody(req));
       writeSourceSkillflowMetadata(body.skill);
       sendJson(res, 200, { ok: true });
       return true;
@@ -50,10 +64,14 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, conte
       return true;
     }
 
-    sendJson(res, 404, { error: 'not found' });
+    sendError(res, 404, 'not_found', 'not found');
     return true;
   } catch (error) {
-    sendJson(res, 500, { error: error instanceof Error ? error.message : String(error) });
+    if (isHttpError(error)) {
+      sendHttpError(res, error);
+    } else {
+      sendError(res, 500, 'internal_error', error instanceof Error ? error.message : String(error));
+    }
     return true;
   }
 }
@@ -65,25 +83,25 @@ async function handleRegistry(req: IncomingMessage, res: ServerResponse, context
   }
 
   if (req.method === 'POST') {
-    const registry = await readJson(req) as SkillRegistry;
+    const registry = parseRegistryRequest(await readJsonBody(req));
     writeVisibleSkillRegistry(context.projectDir, registry);
     sendJson(res, 200, { registry: readVisibleSkillRegistry(context.projectDir) });
     return;
   }
 
-  sendJson(res, 405, { error: 'method not allowed' });
+  sendError(res, 405, 'method_not_allowed', 'method not allowed');
 }
 
 async function handleSkillScan(req: IncomingMessage, res: ServerResponse, context: RouteContext): Promise<void> {
-  const body = await readJson(req).catch(() => ({})) as { homeDir?: string };
+  const body = parseSkillScanRequest(await readJsonBody(req));
   const roots = getKnownSkillRoots({ homeDir: body.homeDir, projectDir: context.projectDir });
-  const discovered = dedupeSkills(roots.flatMap(discoverSkillsInRoot).map(normalizeSkill));
+  const discovered = dedupeSkills((await Promise.all(roots.map(discoverSkillsInRoot))).flat().map(normalizeSkill));
   sendJson(res, 200, { skills: discovered });
 }
 
 async function handleSkillImport(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const body = await readJson(req) as { sourcePath: string };
-  const skills = discoverManualPath(body.sourcePath).map(normalizeSkill);
+  const body = parseSkillImportRequest(await readJsonBody(req));
+  const skills = (await discoverManualPath(body.sourcePath)).map(normalizeSkill);
   sendJson(res, 200, { skills });
 }
 
@@ -102,8 +120,8 @@ async function handleWorkflow(
   }
 
   if (!action && req.method === 'PUT') {
-    const validationWorkflow = await readJson(req) as WorkflowDocument;
-    const registry = readVisibleSkillRegistry(context.projectDir);
+    const validationWorkflow = parseWorkflowRequest(await readJsonBody(req));
+    const registry = await readWorkflowRegistry(context.projectDir, validationWorkflow);
     const workflow = { ...validationWorkflow, scope: deriveWorkflowScope(validationWorkflow, registry) };
     const errors = validateWorkflowForTargets(workflow, registry);
     if (errors.length === 0) writeWorkflow(root, workflow);
@@ -112,30 +130,30 @@ async function handleWorkflow(
   }
 
   if (action === 'validate' && req.method === 'POST') {
-    const validationWorkflow = await readJson(req) as WorkflowDocument;
-    const registry = readVisibleSkillRegistry(context.projectDir);
+    const validationWorkflow = parseWorkflowRequest(await readJsonBody(req));
+    const registry = await readWorkflowRegistry(context.projectDir, validationWorkflow);
     const workflow = { ...validationWorkflow, scope: deriveWorkflowScope(validationWorkflow, registry) };
     sendJson(res, 200, { errors: validateWorkflowForTargets(workflow, registry), workflow });
     return;
   }
 
   if (action === 'generate' && req.method === 'POST') {
-    const body = await readJson(req) as { tool: ToolName; scope: Scope; overwrite?: boolean };
+    const body = parseGenerateRequest(await readJsonBody(req));
     const workflow = readWorkflow(root, workflowName);
     if (!workflow) {
-      sendJson(res, 404, { error: 'workflow not found' });
+      sendError(res, 404, 'not_found', 'workflow not found');
       return;
     }
-    const registry = readVisibleSkillRegistry(context.projectDir);
+    const registry = await readWorkflowRegistry(context.projectDir, workflow);
     const effectiveScope = deriveWorkflowScope(workflow, registry);
     if (body.scope === 'global' && effectiveScope === 'project') {
-      sendJson(res, 400, { error: 'workflow contains project-scoped resources and must be generated as project scope' });
+      sendError(res, 400, 'invalid_scope', 'workflow contains project-scoped resources and must be generated as project scope');
       return;
     }
     workflow.scope = effectiveScope;
     const errors = validateWorkflowForTargets(workflow, registry, [body.tool]);
     if (errors.length) {
-      sendJson(res, 400, { errors, error: errors.join('; ') });
+      sendJson(res, 400, { errors, error: errors.join('; '), code: 'invalid_workflow' });
       return;
     }
     const artifactWorkflow = { ...workflow, scope: effectiveScope, targetTools: [body.tool] };
@@ -150,7 +168,7 @@ async function handleWorkflow(
     return;
   }
 
-  sendJson(res, 405, { error: 'method not allowed' });
+  sendError(res, 405, 'method_not_allowed', 'method not allowed');
 }
 
 function validateWorkflowForTargets(workflow: WorkflowDocument, registry: SkillRegistry, targets = workflow.targetTools): string[] {
@@ -161,6 +179,31 @@ function validateWorkflowForTargets(workflow: WorkflowDocument, registry: SkillR
   ];
 }
 
+async function readWorkflowRegistry(projectDir: string, workflow: WorkflowDocument): Promise<SkillRegistry> {
+  const registry = readVisibleSkillRegistry(projectDir);
+  const knownIds = new Set(registry.skills.map((skill) => skill.id));
+  const hasMissingRefs = workflow.nodes.some((node) => !knownIds.has(node.skillRef));
+  if (!hasMissingRefs) return registry;
+
+  const discovered = await discoverKnownSkills(projectDir);
+  const merged = mergeRegistries(registry, { skills: discovered });
+  writeVisibleSkillRegistry(projectDir, merged);
+  return readVisibleSkillRegistry(projectDir);
+}
+
+async function discoverKnownSkills(projectDir: string): Promise<ImportedSkill[]> {
+  const roots = getKnownSkillRoots({ projectDir });
+  return dedupeSkills((await Promise.all(roots.map(discoverSkillsInRoot))).flat().map(normalizeSkill));
+}
+
+function mergeRegistries(...registries: SkillRegistry[]): SkillRegistry {
+  const byId = new Map<string, ImportedSkill>();
+  for (const registry of registries) {
+    for (const skill of registry.skills) byId.set(skill.id, skill);
+  }
+  return { skills: [...byId.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
 function dedupeSkills(skills: ImportedSkill[]): ImportedSkill[] {
   const byKey = new Map<string, ImportedSkill>();
   for (const skill of skills) {
@@ -168,20 +211,4 @@ function dedupeSkills(skills: ImportedSkill[]): ImportedSkill[] {
     byKey.set(key, skill);
   }
   return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-async function readJson(req: IncomingMessage): Promise<any> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? JSON.parse(raw) : {};
-}
-
-export function sendJson(res: ServerResponse, status: number, value: unknown): void {
-  const body = JSON.stringify(value);
-  res.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'content-length': Buffer.byteLength(body),
-  });
-  res.end(body);
 }

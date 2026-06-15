@@ -113,6 +113,15 @@ test('workflow validation accepts forward layered DAG and rejects invalid edges'
     }))[0],
     /unknown node/,
   );
+  assert.match(
+    validateWorkflowGraph(sampleWorkflow({
+      edges: [
+        { id: 'requirements-to-spec', from: 'requirements', to: 'spec', mode: 'auto', prompt: '' },
+        { id: 'requirements-to-spec-copy', from: 'requirements', to: 'spec', mode: 'ask', prompt: '' },
+      ],
+    })).join('\n'),
+    /duplicate edge from requirements to spec/,
+  );
 });
 
 test('workflow validation rejects cycles even when layers are inconsistent', async () => {
@@ -184,15 +193,50 @@ test('generated workflow skill includes runtime semantics and workflow json', as
     assert.match(skill, /auto/);
     assert.match(skill, /ask/);
     assert.match(skill, /manual/);
+    assert.match(skill, /outer Skillflow workflow is the controlling authority/);
+    assert.match(skill, /higher priority than any downstream step/i);
+    assert.match(skill, /Do not continue into that resource's own recommended next skill/i);
+    assert.match(skill, /return to this workflow contract/i);
+    assert.match(skill, /Edge modes are evaluated only by this outer workflow/i);
+    assert.match(skill, /auto`: after the current node completes, return to `workflow\.json`/i);
+    assert.match(skill, /manual`: stop after the current node/i);
     assert.match(skill, /Host Boundary/);
     assert.match(skill, /current host can automatically follow only compatible resources/i);
     assert.match(skill, /manual handoff/i);
     assert.match(skill, /paste the result back/i);
+    assert.match(skill, /Context Recovery/);
+    assert.match(skill, /\.skillflow\/runs\/index\.json/);
+    assert.match(skill, /pending\.tasks/);
+    assert.match(skill, /specific missing input/i);
+    assert.match(skill, /Never load all runs, all checkpoints, all artifacts/i);
+    assert.match(skill, /not part of the Skillflow runtime contract/i);
     const crossToolAutoInvokeRisk = new RegExp(
       ['programmatically', 'invoke', 'another', 'tool'].join('\\s+'),
       'i',
     );
     assert.doesNotMatch(skill, crossToolAutoInvokeRisk);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('generated workflow skill requires user choice when multiple default entries exist', async () => {
+  const { generateWorkflowSkill } = await import('../dist/core/skill-generator.js');
+  const dir = tmp();
+
+  try {
+    const result = generateWorkflowSkill({
+      workflow: sampleWorkflow({ entry: { default: ['requirements', 'spec'], allowExplicitNode: true } }),
+      projectDir: dir,
+      scope: 'project',
+      tool: 'codex',
+      overwrite: false,
+    });
+
+    const skill = readFileSync(path.join(result.skillDir, 'SKILL.md'), 'utf8');
+    assert.match(skill, /If `workflow\.entry\.default` contains multiple nodes, stop before running any node/i);
+    assert.match(skill, /ask the user to choose one entry/i);
+    assert.match(skill, /Do not choose the first default node automatically/i);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

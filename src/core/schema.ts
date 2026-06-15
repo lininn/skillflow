@@ -10,9 +10,13 @@ import type {
   SideEffect,
   ToolName,
   WorkflowDocument,
+  WorkflowRunState,
 } from './types.js';
 
 const scopes: Scope[] = ['global', 'project'];
+const runStatuses = ['running', 'paused', 'blocked', 'needs_input', 'recovering', 'completed', 'failed', 'cancelled'];
+const taskStatuses = ['ready', 'running', 'waiting', 'blocked', 'completed', 'failed', 'skipped'];
+const artifactKinds = ['summary', 'json', 'markdown', 'handoff', 'opaque'];
 const safeCommandNamePattern = /^[a-z0-9_-]+$/;
 
 export function validateWorkflowDocument(value: unknown): string[] {
@@ -61,6 +65,107 @@ export function validateCapabilityResource(value: unknown, pathPrefix = 'resourc
   const errors: string[] = [];
   validateCapabilityResourceRecord(value, pathPrefix, errors);
   return errors;
+}
+
+export function validateWorkflowRunState(value: unknown): string[] {
+  if (!isRecord(value)) return ['run state must be an object'];
+  const errors: string[] = [];
+  const state = value as Partial<WorkflowRunState>;
+
+  if (state.schemaVersion !== 1) errors.push('schemaVersion must be 1');
+  if (!isNonEmptyString(state.workflowId)) errors.push('workflowId is required');
+  if (!isNonEmptyString(state.workflowHash)) errors.push('workflowHash is required');
+  if (!isNonEmptyString(state.runId)) errors.push('runId is required');
+  if (!isRunStatus(state.status)) errors.push('status is invalid');
+  if (!Array.isArray(state.completedNodeIds)) errors.push('completedNodeIds must be an array');
+  validatePendingState(state.pending, errors);
+  validateDependencyRefs(state.dependencyRefs, errors);
+  validateRecoveryArtifactRefs(state.artifactRefs, errors);
+  validateRecoveryBudget(state.recovery, errors);
+
+  return errors;
+}
+
+function validatePendingState(value: unknown, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push('pending must be an object');
+    return;
+  }
+  if (!Array.isArray(value.nodes) || !value.nodes.every((node) => typeof node === 'string')) {
+    errors.push('pending.nodes must be an array of strings');
+  }
+  if (!Array.isArray(value.tasks)) {
+    errors.push('pending.tasks must be an array');
+    return;
+  }
+  value.tasks.forEach((task, index) => {
+    const prefix = `pending.tasks[${index}]`;
+    if (!isRecord(task)) {
+      errors.push(`${prefix} must be an object`);
+      return;
+    }
+    if (!isNonEmptyString(task.id)) errors.push(`${prefix}.id is required`);
+    if (!isNonEmptyString(task.nodeId)) errors.push(`${prefix}.nodeId is required`);
+    if (!isTaskStatus(task.status)) errors.push(`${prefix}.status is invalid`);
+    if (!isNonEmptyString(task.summary)) errors.push(`${prefix}.summary is required`);
+    if (task.priority !== undefined && typeof task.priority !== 'number') errors.push(`${prefix}.priority must be a number`);
+    if (task.dependencyDepth !== undefined && typeof task.dependencyDepth !== 'number') errors.push(`${prefix}.dependencyDepth must be a number`);
+  });
+}
+
+function validateDependencyRefs(value: unknown, errors: string[]): void {
+  if (!Array.isArray(value)) {
+    errors.push('dependencyRefs must be an array');
+    return;
+  }
+  value.forEach((dependency, index) => {
+    const prefix = `dependencyRefs[${index}]`;
+    if (!isRecord(dependency)) {
+      errors.push(`${prefix} must be an object`);
+      return;
+    }
+    if (!isNonEmptyString(dependency.id)) errors.push(`${prefix}.id is required`);
+    if (!isNonEmptyString(dependency.kind)) errors.push(`${prefix}.kind is required`);
+    if (!isNonEmptyString(dependency.ref)) errors.push(`${prefix}.ref is required`);
+  });
+}
+
+function validateRecoveryArtifactRefs(value: unknown, errors: string[]): void {
+  if (!Array.isArray(value)) {
+    errors.push('artifactRefs must be an array');
+    return;
+  }
+  value.forEach((artifact, index) => {
+    const prefix = `artifactRefs[${index}]`;
+    if (!isRecord(artifact)) {
+      errors.push(`${prefix} must be an object`);
+      return;
+    }
+    if (!isNonEmptyString(artifact.id)) errors.push(`${prefix}.id is required`);
+    if (!artifactKinds.includes(String(artifact.kind))) errors.push(`${prefix}.kind is invalid`);
+    if (artifact.summaryPath !== undefined && typeof artifact.summaryPath !== 'string') errors.push(`${prefix}.summaryPath must be a string`);
+    if (artifact.dataPath !== undefined && typeof artifact.dataPath !== 'string') errors.push(`${prefix}.dataPath must be a string`);
+  });
+}
+
+function validateRecoveryBudget(value: unknown, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push('recovery must be an object');
+    return;
+  }
+  if (value.loadPolicy !== 'declared_dependencies_only') errors.push('recovery.loadPolicy is invalid');
+  for (const key of ['maxSummaryTokensPerArtifact', 'maxTotalRecoveryTokens', 'maxArtifactsLoaded', 'maxDependencyDepth']) {
+    const amount = value[key];
+    if (!Number.isInteger(amount) || (amount as number) < 0) errors.push(`recovery.${key} must be a non-negative integer`);
+  }
+}
+
+function isRunStatus(value: unknown): boolean {
+  return typeof value === 'string' && runStatuses.includes(value);
+}
+
+function isTaskStatus(value: unknown): boolean {
+  return typeof value === 'string' && taskStatuses.includes(value);
 }
 
 function validateCapabilityResourceRecord(value: unknown, pathPrefix: string, errors: string[]): void {
@@ -126,6 +231,8 @@ function validateNodes(value: unknown, errors: string[]): void {
     if (!isNonEmptyString(node.label)) errors.push('node label is required');
     if (!isNonEmptyString(node.skillRef)) errors.push('node skillRef is required');
     if (typeof node.prompt !== 'string') errors.push('node prompt must be a string');
+    if (node.x !== undefined && typeof node.x !== 'number') errors.push('node x must be a number if present');
+    if (node.y !== undefined && typeof node.y !== 'number') errors.push('node y must be a number if present');
   }
 }
 
